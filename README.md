@@ -1,12 +1,47 @@
 # ![Yoppy Outreach](docs/brand/yoppy-outreach.png)
 
-A single-user Flask workspace for managing outreach campaigns. Import contacts, review drafts, connect a mailbox, and track replies in a local SQLite database. You can try campaign management and CSV import without an API key.
+**Yoppy Outreach is an open-source outreach engine that finds companies in your niche, looks up their contact email addresses, and sends personalized emails on your behalf.**
 
-**Manual mode is the default.** Queued delivery, inbox polling, automatic form submission and autopilot stay off until you enable workers. Testing a mailbox or sending a manual reply still sends real mail.
+Tell Yoppy what you sell and who you want to reach. It reads each company's website and uses AI to write a pitch and two follow-ups tailored to that business. Review the drafts yourself or let **Autopilot** send them from your Gmail or SMTP account.
 
-## Run locally
+[Quick start](#quick-start) · [Run your first campaign](#run-your-first-campaign) · [Enable automatic sending](#enable-automatic-sending) · [Configuration](#configuration)
 
-Use Python 3.12. Start in the directory containing `app.py`.
+## How it works
+
+| Step | What Yoppy does |
+| --- | --- |
+| **Find companies** | Uses Serper to search Google and Google Maps for businesses in your niche and location. Filters out directories and previously discovered domains. |
+| **Find contact emails** | Looks for public email addresses on company websites, including contact, about and team pages. Checks whether the domain can receive mail. |
+| **Research each prospect** | Gemini compares the company's website with your offer and target audience. It scores the fit, flags competitors and writes a short research brief. |
+| **Personalize the pitch** | For qualified prospects, Gemini uses details from the site and your optional email template to draft an introduction and two follow-ups. |
+| **Send and follow up** | Sends through your connected mailbox, respecting per-account daily limits. Follow-ups are scheduled for 3 and 7 days after approval. |
+| **Track replies** | Scans connected Gmail inboxes for replies and bounces. Once Yoppy detects either, it skips the remaining emails for that prospect. |
+
+## What a personalized email looks like
+
+Suppose you build online booking pages for **dental clinics in Austin**. In this fictional example, Yoppy finds a clinic that offers Saturday appointments but takes bookings by phone only on weekdays.
+
+> **Subject: Saturday bookings at Cedar Dental**
+>
+> Hi Cedar Dental team,
+>
+> Your site lists Saturday appointments, but patients who want one need to call Monday through Friday. Could they request a Saturday slot online while the office is closed?
+>
+> I build booking pages for dental practices. Would it help if I sent over a sketch of how that could work on your site?
+>
+> Best,<br>
+> Alex
+
+The opening question connects a detail from the clinic's site to the service you offer. You can check that detail in the **Review Queue** before approving the email.
+
+## Quick start
+
+Use Python 3.12 and Git. To discover companies and write emails, you'll need a [Serper](https://serper.dev/) API key and a [Gemini](https://aistudio.google.com/) API key. You can explore the dashboard and import contacts without either key.
+
+```sh
+git clone https://github.com/Nikhilrathour/yoppy-outreach.git
+cd yoppy-outreach
+```
 
 **Windows PowerShell**
 
@@ -25,9 +60,36 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-Open [127.0.0.1:5000](http://127.0.0.1:5000). The first launch creates `instance/yoppy.db`. Keep that directory private.
+Open [127.0.0.1:5000](http://127.0.0.1:5000). The first launch creates a local SQLite database in `instance/yoppy.db`. Keep the app and database on a trusted machine.
 
-### Try a campaign
+## Run your first campaign
+
+1. **Describe your offer.** In **Settings & Keys**, add your Gemini and Serper keys and save. Enter your product, target audience and sender name, or paste your website into **Analyze My Offer** to generate a profile and campaign ideas. Review the results, choose **Email First** and save.
+2. **Pick a niche.** In **Campaigns**, name your campaign and enter a search such as `dental clinics in Austin, Texas`. Choose Google Search, Maps or both, then click **Launch Campaign**.
+3. **Find prospects and draft emails.** Click **Run Cycle** on the dashboard. Yoppy searches across active campaigns. Open your campaign's **All Leads** tab to see the companies it found.
+4. **Review the sequence.** In **Review Queue**, check the recipient, read the research brief and edit the subjects and messages. **Approve & Dispatch** queues the sequence. A fresh installation holds queued messages until you enable sending.
+
+If a company publishes no email address, **Email First** can prepare a contact form message instead. A domain check can't confirm that a particular mailbox exists.
+
+## Enable automatic sending
+
+Connect **Gmail or SMTP** under **Email Inboxes**. Copy [.env.example](.env.example) to `.env` if you don't already have one. Choose how much you want Yoppy to handle.
+
+| Mode | Settings | What happens |
+| --- | --- | --- |
+| **Research and draft** | `YOPPY_WORKERS=0` (default) | Run discovery and drafting on demand. Queued email and form submissions wait. |
+| **Review before sending** | `YOPPY_WORKERS=1`, Autopilot off | Yoppy sends the sequences you approve and processes approved forms. |
+| **Autopilot** | `YOPPY_WORKERS=1`, Autopilot on | Yoppy repeats discovery, qualifies companies, writes and approves messages, and sends them on your behalf. It can also create new campaigns when searches run out. |
+
+Restart after changing `.env`. To turn on Autopilot, open **Settings & Keys**, enable **24/7 Autopilot Engine Loop**, choose the interval and save. Keep the app running for scheduled work.
+
+> [!IMPORTANT]
+> Check the queue before starting workers. They can send previously approved messages immediately. Autopilot can also approve existing drafts and form submissions. Pausing Autopilot leaves queued delivery running. Mailbox tests and manual replies send real mail even with workers off.
+
+Use outreach only where permitted and honor opt-outs. Automatic reply detection requires a connected Gmail account. If you send through SMTP alone, monitor replies and pause follow-ups yourself. See [Security and privacy](SECURITY.md).
+
+<details>
+<summary>Already have a contact list? Import a CSV</summary>
 
 1. Open **Campaigns**, enter a name and target keywords, then select **Launch Campaign**.
 2. Save the following sample as `demo.csv`. These are fictional contacts.
@@ -41,7 +103,9 @@ Open [127.0.0.1:5000](http://127.0.0.1:5000). The first launch creates `instance
 3. Choose **Import List**, select the file and review the column mapping. The preview reads the first five contacts. Importing skips duplicate addresses within the campaign.
 4. Open **All Leads** to review the two records or export them. Import alone does not send messages.
 
-## Connect services
+</details>
+
+## Configuration
 
 Copy [.env.example](.env.example) to `.env` if you do not already have one. Set only what you need and restart after changing the file. Process environment variables take precedence.
 
