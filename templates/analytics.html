@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Analytics &amp; Conversion Telemetry | Yoppy{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Performance Analytics</h1>
+        <p class="page-subtitle">End-to-end conversion funnel, daily dispatch cadence, and campaign benchmarks.</p>
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <a href="{{ url_for('export_csv', filter='qualified') }}" class="btn-primary" style="font-size:0.85rem; display:inline-flex; align-items:center; gap:8px;" id="export-qualified-btn" title="Export only qualified prospects that passed filtering">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Export Qualified Only</span>
+            <span style="background: rgba(255, 255, 255, 0.22); padding: 1px 7px; border-radius: 10px; font-size: 0.72rem; font-weight: 700; font-family: 'JetBrains Mono', monospace;">{{ funnel.prospects }}</span>
+        </a>
+        <a href="{{ url_for('export_csv') }}" class="btn-secondary" style="font-size:0.85rem; display:inline-flex; align-items:center; gap:8px;" id="export-full-btn" title="Export full dossier including disqualified / rejected candidates">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Export Full Dossier CSV</span>
+        </a>
+    </div>
+</div>
+
+<!-- ==================== SUMMARY KPI ROW ==================== -->
+<div class="widget-grid">
+    <div class="widget">
+        <div class="widget-title">Total Qualified Pool</div>
+        <div class="widget-value">{{ funnel.prospects }}</div>
+        <div style="font-size: 0.78rem; color: var(--text-muted);">Actionable targets identified</div>
+    </div>
+
+    <div class="widget">
+        <div class="widget-title">Total Dispatched</div>
+        <div class="widget-value" style="color: var(--accent-primary);">{{ funnel.outreach }}</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); font-family:'JetBrains Mono', monospace;">
+            {{ funnel.emails_sent }} emails &bull; {{ funnel.forms_submitted }} forms
+        </div>
+    </div>
+
+    <div class="widget">
+        <div class="widget-title">Warm Replies</div>
+        <div class="widget-value" style="color: var(--success);">{{ funnel.replied }}</div>
+        <div style="font-size: 0.76rem; color: var(--text-muted); display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:3px;">
+            <span style="color:var(--success); font-weight:700;">{{ funnel.reply_rate }}% overall</span>
+            {% if funnel.forms_submitted > 0 %}
+            &bull; <span>Forms: <strong style="color:var(--text-primary);">{{ funnel.form_reply_rate }}%</strong> ({{ funnel.form_replied }})</span>
+            {% endif %}
+            {% if funnel.emails_sent > 0 %}
+            &bull; <span>Email: <strong style="color:var(--text-primary);">{{ funnel.email_reply_rate }}%</strong> ({{ funnel.email_replied }})</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="widget">
+        <div class="widget-title">Post-Send Bounce Rate</div>
+        <div class="widget-value" style="color: {% if funnel.bounce_rate > 5 %}var(--danger){% else %}var(--text-primary){% endif %};">{{ funnel.bounce_rate }}%</div>
+        <div style="font-size: 0.76rem; color: var(--text-muted); margin-top:2px;">
+            <span>{{ funnel.bounced_post_send }} bounced post-send</span>
+            {% if funnel.pre_send_caught > 0 %}
+            &bull; <span style="color:#10b981; font-weight:600;">🛡️ {{ funnel.pre_send_caught }} caught before send</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ==================== CONVERSION FUNNEL ==================== -->
+<div style="margin-bottom: 2rem;">
+    <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 12px;">Pipeline Conversion Funnel</h2>
+    <div class="glass-panel" style="padding: 24px;">
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+            {% set max_val = funnel.prospects if funnel.prospects > 0 else 1 %}
+
+            <!-- Stage 1 -->
+            <div class="funnel-stage">
+                <div class="funnel-label">
+                    <span style="font-size:0.85rem; font-weight:600; color:var(--text-secondary);">1. Qualified Candidates</span>
+                    <span style="font-family:'JetBrains Mono', monospace; font-weight:800; color:var(--text-primary);">{{ funnel.prospects }}</span>
+                </div>
+                <div class="funnel-bar-bg">
+                    <div class="funnel-bar" style="width: 100%; background: linear-gradient(90deg, #6366f1, #818cf8);"></div>
+                </div>
+            </div>
+
+            <div class="funnel-arrow">
+                <span class="brand-pill" style="font-size:0.68rem;">{{ funnel.outreach_rate }}% Dispatched</span>
+            </div>
+
+            <!-- Stage 2 -->
+            <div class="funnel-stage">
+                <div class="funnel-label">
+                    <span style="font-size:0.85rem; font-weight:600; color:var(--text-secondary);">2. Outreach Dispatched</span>
+                    <span style="font-family:'JetBrains Mono', monospace; font-weight:800; color:var(--accent-primary);">{{ funnel.outreach }}</span>
+                </div>
+                <div class="funnel-bar-bg">
+                    <div class="funnel-bar" style="width: {{ (funnel.outreach / max_val * 100)|round(1) }}%; background: linear-gradient(90deg, var(--accent-primary), #F59E0B);"></div>
+                </div>
+            </div>
+
+            <div class="funnel-arrow">
+                <span class="brand-pill" style="font-size:0.68rem;">{{ funnel.open_rate }}% Email Open Rate</span>
+            </div>
+
+            <!-- Stage 3 -->
+            <div class="funnel-stage">
+                <div class="funnel-label">
+                    <span style="font-size:0.85rem; font-weight:600; color:var(--text-secondary);">3. Emails Opened</span>
+                    <span style="font-family:'JetBrains Mono', monospace; font-weight:800; color:#F59E0B;">{{ funnel.opened }}</span>
+                </div>
+                <div class="funnel-bar-bg">
+                    <div class="funnel-bar" style="width: {{ [(funnel.opened / max_val * 100)|round(1), 1.5]|max if funnel.opened > 0 else 0 }}%; background: linear-gradient(90deg, #f59e0b, #fbbf24);"></div>
+                </div>
+            </div>
+
+            <div class="funnel-arrow">
+                <span class="brand-pill" style="font-size:0.68rem; background:var(--dash-badge-emerald-bg); color:var(--dash-badge-emerald); border-color:rgba(16,185,129,0.3);">{{ funnel.step_opened_to_reply_rate }}% Converted to Reply</span>
+            </div>
+
+            <!-- Stage 4 -->
+            <div class="funnel-stage">
+                <div class="funnel-label">
+                    <span style="font-size:0.85rem; font-weight:600; color:var(--text-secondary);">4. Inbound Replies</span>
+                    <span style="font-family:'JetBrains Mono', monospace; font-weight:800; color:var(--success);">{{ funnel.replied }}</span>
+                </div>
+                <div class="funnel-bar-bg">
+                    <div class="funnel-bar" style="width: {{ [(funnel.replied / max_val * 100)|round(1), 1.5]|max if funnel.replied > 0 else 0 }}%; background: linear-gradient(90deg, #10b981, #34d399);"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== DAILY OUTREACH CHART ==================== -->
+<div style="margin-bottom: 2rem;">
+    <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 12px;">Daily Outreach Cadence (Last 30 Days)</h2>
+    <div class="glass-panel" style="padding: 24px;">
+        <canvas id="outreachChart" style="width: 100%; height: 260px;"></canvas>
+    </div>
+</div>
+
+<!-- ==================== CAMPAIGN COMPARISON TABLE ==================== -->
+<div style="margin-bottom: 2rem;">
+    <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 12px;">Campaign Benchmark Breakdown</h2>
+    <div class="glass-panel">
+        {% if not campaign_stats %}
+        <div style="padding: 48px; text-align: center; color: var(--text-muted);">
+            No campaigns active yet.
+        </div>
+        {% else %}
+        <div class="table-wrap">
+            <table class="modern-table">
+                <thead>
+                    <tr>
+                        <th>Campaign</th>
+                        <th style="text-align:center;">Prospects</th>
+                        <th style="text-align:center;">Emails</th>
+                        <th style="text-align:center;">Forms</th>
+                        <th style="text-align:center;">Opened</th>
+                        <th style="text-align:center;">Replied</th>
+                        <th style="text-align:center;">Bounced</th>
+                        <th style="text-align:right;">Reply Rate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in campaign_stats %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('campaign_manage', campaign_id=c.id) }}" style="font-weight: 700; color: var(--text-primary);">{{ c.name }}</a>
+                            <span class="badge {% if c.status == 'ACTIVE' %}badge-success{% else %}badge-warning{% endif %}" style="margin-left: 6px; font-size: 0.62rem;">{{ c.status }}</span>
+                        </td>
+                        <td style="text-align:center; font-family:'JetBrains Mono', monospace;">{{ c.prospects }}</td>
+                        <td style="text-align:center; font-family:'JetBrains Mono', monospace;">{{ c.sent }}</td>
+                        <td style="text-align:center; font-family:'JetBrains Mono', monospace;">{{ c.forms }}</td>
+                        <td style="text-align:center; font-family:'JetBrains Mono', monospace;">{{ c.opened }}</td>
+                        <td style="text-align:center; font-family:'JetBrains Mono', monospace; font-weight:700; color:var(--success);">{{ c.replied }}</td>
+                        <td style="text-align:center; font-family:'JetBrains Mono', monospace; color:{% if c.bounced > 0 %}var(--danger){% else %}var(--text-muted){% endif %};">{{ c.bounced }}</td>
+                        <td style="text-align:right; font-family:'JetBrains Mono', monospace;">
+                            <span class="badge {% if c.reply_rate >= 5 %}badge-success{% elif c.reply_rate > 0 %}badge-info{% else %}{% endif %}">
+                                {{ c.reply_rate }}%
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .funnel-stage { display: flex; align-items: center; gap: 16px; }
+    .funnel-label { min-width: 190px; display: flex; justify-content: space-between; align-items: center; }
+    .funnel-bar-bg { flex: 1; background: var(--dash-row-bg); border: 1px solid var(--border-color); border-radius: 6px; height: 26px; overflow: hidden; }
+    .funnel-bar { height: 100%; border-radius: 5px; transition: width 0.8s ease; }
+    .funnel-arrow { display: flex; padding-left: 190px; margin: -6px 0; }
+</style>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+    const chartData = {{ chart_data | tojson }};
+    const ctx = document.getElementById('outreachChart').getContext('2d');
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: chartData.labels,
+            datasets: [
+                {
+                    label: 'Emails Sent',
+                    data: chartData.emails,
+                    backgroundColor: 'rgba(250, 90, 30, 0.75)',
+                    borderColor: 'rgba(250, 90, 30, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                },
+                {
+                    label: 'Forms Submitted',
+                    data: chartData.forms,
+                    backgroundColor: 'rgba(139, 92, 246, 0.75)',
+                    borderColor: 'rgba(139, 92, 246, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'top',
+                    align: 'end',
+                    labels: { color: '#8F877D', font: { family: "'Inter', sans-serif", size: 11 } }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#6E6760', font: { family: "'JetBrains Mono', monospace", size: 10 } }, border: { display: false } },
+                y: { beginAtZero: true, grid: { color: 'rgba(255, 255, 255, 0.04)' }, ticks: { color: '#6E6760', font: { family: "'JetBrains Mono', monospace", size: 10 }, stepSize: 1 }, border: { display: false } }
+            }
+        }
+    });
+</script>
+{% endblock %}

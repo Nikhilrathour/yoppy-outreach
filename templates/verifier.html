@@ -1,0 +1,583 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Email Verification Suite{% endblock %}
+{% block breadcrumb %}Email Verification &amp; Deliverability{% endblock %}
+
+{% block content %}
+<div style="padding: 24px 32px; max-width: 1400px; margin: 0 auto; width: 100%;">
+
+    <!-- Header Section -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <h1 style="font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; color: var(--text-primary);">
+                    Bulk Email Verifier
+                </h1>
+                <span class="alignui-trend-pill up" style="font-size: 0.72rem; padding: 3px 9px;">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    Multi-Threaded DNS + MX
+                </span>
+            </div>
+            <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 4px;">
+                Scrub email lists, remove dead domains, detect disposable/role mailboxes, and protect sender reputation before dispatching.
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <button type="button" class="alignui-btn alignui-btn-secondary" onclick="loadSampleData()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                <span>Load Sample List</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Overview / Stats Cards (Hidden until verification runs or shows initial zeros) -->
+    <div id="stats-grid" class="widget-grid" style="grid-template-columns: repeat(5, 1fr); margin-bottom: 24px; gap: 14px;">
+        <!-- Total Card -->
+        <div class="alignui-stat-card">
+            <div class="alignui-stat-inner">
+                <div class="alignui-stat-header">
+                    <div class="alignui-stat-tag">
+                        <div class="alignui-icon-box blue">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                        </div>
+                        <span class="alignui-stat-label">Total Checked</span>
+                    </div>
+                </div>
+                <div class="alignui-stat-value" id="stat-total" style="color: var(--text-primary);">0</div>
+                <div class="alignui-stat-subtext" id="stat-total-sub">Awaiting input</div>
+            </div>
+        </div>
+
+        <!-- Deliverable Card -->
+        <div class="alignui-stat-card">
+            <div class="alignui-stat-inner">
+                <div class="alignui-stat-header">
+                    <div class="alignui-stat-tag">
+                        <div class="alignui-icon-box emerald">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        </div>
+                        <span class="alignui-stat-label">Deliverable</span>
+                    </div>
+                </div>
+                <div class="alignui-stat-value" id="stat-valid" style="color: var(--success);">0</div>
+                <div class="alignui-stat-subtext" id="stat-valid-sub" style="color: var(--success);">0% of list</div>
+            </div>
+        </div>
+
+        <!-- Risky / Role-Based Card -->
+        <div class="alignui-stat-card">
+            <div class="alignui-stat-inner">
+                <div class="alignui-stat-header">
+                    <div class="alignui-stat-tag">
+                        <div class="alignui-icon-box orange">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                        </div>
+                        <span class="alignui-stat-label">Risky (Role)</span>
+                    </div>
+                </div>
+                <div class="alignui-stat-value" id="stat-risky" style="color: var(--warning);">0</div>
+                <div class="alignui-stat-subtext" id="stat-risky-sub">info@, sales@, etc.</div>
+            </div>
+        </div>
+
+        <!-- Invalid / Dead Domain Card -->
+        <div class="alignui-stat-card">
+            <div class="alignui-stat-inner">
+                <div class="alignui-stat-header">
+                    <div class="alignui-stat-tag">
+                        <div class="alignui-icon-box" style="background: rgba(239, 68, 68, 0.15); color: var(--danger);">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </div>
+                        <span class="alignui-stat-label">Undeliverable</span>
+                    </div>
+                </div>
+                <div class="alignui-stat-value" id="stat-invalid" style="color: var(--danger);">0</div>
+                <div class="alignui-stat-subtext" id="stat-invalid-sub">Missing MX / dead</div>
+            </div>
+        </div>
+
+        <!-- Disposable Card -->
+        <div class="alignui-stat-card">
+            <div class="alignui-stat-inner">
+                <div class="alignui-stat-header">
+                    <div class="alignui-stat-tag">
+                        <div class="alignui-icon-box purple">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </div>
+                        <span class="alignui-stat-label">Disposable</span>
+                    </div>
+                </div>
+                <div class="alignui-stat-value" id="stat-disposable" style="color: var(--dash-badge-purple);">0</div>
+                <div class="alignui-stat-subtext" id="stat-disposable-sub">Temp mail domains</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace Split: Input on Left, Results on Right -->
+    <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; align-items: start;">
+
+        <!-- LEFT CARD: Input Controls -->
+        <div class="alignui-table-card" style="padding: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h2 style="font-size: 1rem; font-weight: 800; margin: 0; color: var(--text-primary);">Input Email Batch</h2>
+                <!-- Input Mode Switcher -->
+                <div style="display: flex; background: var(--dash-row-bg); border-radius: var(--radius-sm); padding: 2px; border: 1px solid var(--border-color);">
+                    <button type="button" id="tab-paste-btn" class="alignui-btn alignui-btn-compact" style="background: var(--bg-surface); font-size: 0.74rem; font-weight: 700;" onclick="switchInputMode('paste')">Paste List</button>
+                    <button type="button" id="tab-csv-btn" class="alignui-btn alignui-btn-compact alignui-btn-secondary" style="font-size: 0.74rem; border: none;" onclick="switchInputMode('csv')">Upload CSV</button>
+                </div>
+            </div>
+
+            <!-- Paste Input Area -->
+            <div id="input-mode-paste">
+                <div style="margin-bottom: 12px;">
+                    <label class="form-label" style="font-size: 0.76rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Paste Email Addresses (One per line or comma-separated)</label>
+                    <textarea id="paste-emails" class="form-control" rows="10" placeholder="alex@company.com&#10;sarah.jenkins@acme.org&#10;contact@startup.io&#10;throwaway@mailinator.com" style="font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; line-height: 1.5; resize: vertical;"></textarea>
+                </div>
+            </div>
+
+            <!-- CSV Upload Input Area -->
+            <div id="input-mode-csv" style="display: none;">
+                <div id="csv-drop-zone" style="border: 2px dashed var(--border-color); border-radius: var(--radius-md); padding: 32px 16px; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--dash-row-bg); margin-bottom: 14px;" onclick="document.getElementById('csv-file-input').click();">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.5" style="margin-bottom: 8px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    <div style="font-weight: 700; color: var(--text-primary); font-size: 0.88rem; margin-bottom: 2px;">Click or Drag &amp; Drop CSV File</div>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);">Automatically detects email and domain columns</div>
+                    <input type="file" id="csv-file-input" accept=".csv" style="display: none;" onchange="handleVerifierCSV(this.files[0]);">
+                </div>
+
+                <div id="csv-info-box" style="display: none; padding: 12px; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-sm); margin-bottom: 14px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span id="csv-filename" style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary);"></span>
+                        <span id="csv-rowcount" class="badge badge-info" style="font-size: 0.7rem;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Optional SMTP Verification Toggle -->
+            <div style="background: var(--dash-row-bg); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 18px;">
+                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0;">
+                    <input type="checkbox" id="check-smtp-toggle" style="width: 16px; height: 16px; accent-color: var(--accent-primary);">
+                    <div>
+                        <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary);">Deep SMTP Handshake (Port 25)</div>
+                        <div style="font-size: 0.72rem; color: var(--text-muted);">Attempts socket RCPT TO checks. Recommended for VPS or networks with open Port 25.</div>
+                    </div>
+                </label>
+            </div>
+
+            <!-- Action Button -->
+            <button type="button" id="start-verify-btn" class="alignui-btn alignui-btn-primary" style="width: 100%; justify-content: center; padding: 12px; font-weight: 700; font-size: 0.9rem;" onclick="startVerification()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+                <span>Run Bulk Verification</span>
+            </button>
+
+            <!-- Loading Status Indicator -->
+            <div id="verify-progress-box" style="display: none; margin-top: 16px;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.76rem; font-weight: 600; margin-bottom: 6px; color: var(--text-muted);">
+                    <span id="progress-status-text">Verifying DNS &amp; Mail Exchange servers...</span>
+                    <span id="progress-percent" style="font-family: 'JetBrains Mono', monospace; color: var(--accent-primary);">0%</span>
+                </div>
+                <div class="alignui-meter-track" style="height: 6px;">
+                    <div id="progress-bar" class="alignui-meter-fill" style="width: 0%; background: var(--accent-primary); transition: width 0.3s ease;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT CARD: Verification Results Table & Export Suite -->
+        <div class="alignui-table-card">
+            <div class="alignui-table-header-wrap" style="flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <h2 style="font-size: 1.05rem; font-weight: 800; margin-bottom: 2px; color: var(--text-primary);">Audit Results</h2>
+                    <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Detailed DNS, MX server, role, and deliverability verdict per contact.</p>
+                </div>
+
+                <!-- Export & Filter Actions -->
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <button type="button" id="export-clean-btn" class="alignui-btn alignui-btn-secondary alignui-btn-compact" disabled onclick="exportCSV('deliverable')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Export Clean CSV</span>
+                    </button>
+
+                    <button type="button" id="push-campaign-btn" class="alignui-btn alignui-btn-primary alignui-btn-compact" disabled onclick="openImportModal()">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>Push to Campaign</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter Pills Row -->
+            <div style="padding: 10px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--dash-row-bg); flex-wrap: wrap;">
+                <div style="display: flex; gap: 6px;">
+                    <button type="button" class="alignui-btn alignui-btn-compact filter-pill active" data-filter="all" onclick="setTableFilter('all', this)">All (<span id="count-all">0</span>)</button>
+                    <button type="button" class="alignui-btn alignui-btn-compact alignui-btn-secondary filter-pill" data-filter="valid" onclick="setTableFilter('valid', this)">Deliverable (<span id="count-valid">0</span>)</button>
+                    <button type="button" class="alignui-btn alignui-btn-compact alignui-btn-secondary filter-pill" data-filter="risky" onclick="setTableFilter('risky', this)">Risky (<span id="count-risky">0</span>)</button>
+                    <button type="button" class="alignui-btn alignui-btn-compact alignui-btn-secondary filter-pill" data-filter="invalid" onclick="setTableFilter('invalid', this)">Undeliverable (<span id="count-invalid">0</span>)</button>
+                </div>
+
+                <div style="position: relative;">
+                    <input type="text" id="table-search-input" placeholder="Search email or domain..." oninput="searchTable(this.value)" class="form-control" style="padding: 4px 10px 4px 28px; font-size: 0.76rem; width: 180px; border-radius: 20px;">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 10px; top: 8px; color: var(--text-muted);"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </div>
+            </div>
+
+            <!-- Results Table Container -->
+            <div style="overflow-x: auto; max-height: 520px;">
+                <table class="alignui-table" id="results-table">
+                    <thead>
+                        <tr>
+                            <th class="alignui-th">EMAIL / CONTACT</th>
+                            <th class="alignui-th">VERDICT</th>
+                            <th class="alignui-th">DELIVERABILITY DETAILS</th>
+                            <th class="alignui-th">MX SERVER</th>
+                        </tr>
+                    </thead>
+                    <tbody id="results-tbody">
+                        <tr>
+                            <td colspan="4" style="text-align: center; padding: 48px 20px; color: var(--text-muted);">
+                                <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--dash-row-bg); border: 1px solid var(--border-color); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px;">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                                </div>
+                                <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-primary);">No Emails Verified Yet</div>
+                                <div style="font-size: 0.78rem; margin-top: 4px;">Paste email addresses or upload a CSV on the left to begin bulk auditing.</div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== PUSH TO CAMPAIGN MODAL ==================== -->
+<div id="import-campaign-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center;">
+    <div style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-lg); width: 100%; max-width: 460px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.3);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3 style="font-size: 1.1rem; font-weight: 800; margin: 0; color: var(--text-primary);">Push Deliverable Leads</h3>
+            <button type="button" onclick="closeImportModal()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.2rem;">&times;</button>
+        </div>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 16px;">
+            Import all <strong id="modal-deliverable-count" style="color: var(--success);">0</strong> verified deliverable contacts directly into your outreach queue.
+        </p>
+
+        <div style="margin-bottom: 20px;">
+            <label class="form-label" style="font-size: 0.78rem; font-weight: 700;">Select Target Campaign</label>
+            <select id="target-campaign-select" class="form-control" style="font-size: 0.84rem;">
+                {% if campaigns %}
+                    {% for c in campaigns %}
+                    <option value="{{ c.id }}">{{ c.name }} ({{ c.niche or 'Outreach' }})</option>
+                    {% endfor %}
+                {% else %}
+                    <option value="" disabled selected>No active campaigns found. Please create a campaign first.</option>
+                {% endif %}
+            </select>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="alignui-btn alignui-btn-secondary" onclick="closeImportModal()">Cancel</button>
+            <button type="button" id="confirm-push-btn" class="alignui-btn alignui-btn-primary" onclick="submitPushToCampaign()">
+                <span>Confirm &amp; Import</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMode = 'paste';
+    let verifiedResults = [];
+    let activeFilter = 'all';
+    let csvLoadedContacts = [];
+
+    function switchInputMode(mode) {
+        currentMode = mode;
+        if (mode === 'paste') {
+            document.getElementById('input-mode-paste').style.display = 'block';
+            document.getElementById('input-mode-csv').style.display = 'none';
+            document.getElementById('tab-paste-btn').style.background = 'var(--bg-surface)';
+            document.getElementById('tab-paste-btn').classList.remove('alignui-btn-secondary');
+            document.getElementById('tab-csv-btn').style.background = 'transparent';
+            document.getElementById('tab-csv-btn').classList.add('alignui-btn-secondary');
+        } else {
+            document.getElementById('input-mode-paste').style.display = 'none';
+            document.getElementById('input-mode-csv').style.display = 'block';
+            document.getElementById('tab-csv-btn').style.background = 'var(--bg-surface)';
+            document.getElementById('tab-csv-btn').classList.remove('alignui-btn-secondary');
+            document.getElementById('tab-paste-btn').style.background = 'transparent';
+            document.getElementById('tab-paste-btn').classList.add('alignui-btn-secondary');
+        }
+    }
+
+    function loadSampleData() {
+        switchInputMode('paste');
+        document.getElementById('paste-emails').value = [
+            'alex@example.org',
+            'support@example.net',
+            'contact@example.invalid',
+            'invalid-syntax-email'
+        ].join('\n');
+    }
+
+    function handleVerifierCSV(file) {
+        if (!file || !file.name.endsWith('.csv')) {
+            alert('Please select a valid .csv file.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const text = e.target.result;
+            const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            if (lines.length < 2) {
+                alert('CSV must contain a header row and data rows.');
+                return;
+            }
+            const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, '').toLowerCase());
+            let emailColIdx = headers.findIndex(h => h.includes('email') || h.includes('mail'));
+            if (emailColIdx === -1) emailColIdx = 0;
+
+            csvLoadedContacts = [];
+            for (let i = 1; i < lines.length; i++) {
+                const cols = lines[i].split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+                if (cols[emailColIdx]) {
+                    csvLoadedContacts.push({
+                        email: cols[emailColIdx],
+                        business_name: cols[1] || '',
+                        website_url: cols[2] || ''
+                    });
+                }
+            }
+            document.getElementById('csv-info-box').style.display = 'block';
+            document.getElementById('csv-filename').textContent = file.name;
+            document.getElementById('csv-rowcount').textContent = `${csvLoadedContacts.length} emails ready`;
+        };
+        reader.readAsText(file);
+    }
+
+    async function startVerification() {
+        let emailsToVerify = [];
+        if (currentMode === 'paste') {
+            const raw = document.getElementById('paste-emails').value.trim();
+            if (!raw) {
+                alert('Please enter or paste at least one email address.');
+                return;
+            }
+            emailsToVerify = raw.split(/[\r\n,;]+/).map(e => e.trim()).filter(e => e.length > 0);
+        } else {
+            if (!csvLoadedContacts || csvLoadedContacts.length === 0) {
+                alert('Please upload a CSV with email records.');
+                return;
+            }
+            emailsToVerify = csvLoadedContacts.map(c => c.email);
+        }
+
+        const btn = document.getElementById('start-verify-btn');
+        const progressBox = document.getElementById('verify-progress-box');
+        const progressBar = document.getElementById('progress-bar');
+        const checkSmtp = document.getElementById('check-smtp-toggle').checked;
+
+        btn.disabled = true;
+        btn.innerHTML = `<span class="pulse-dot" style="background: currentColor; width: 6px; height: 6px;"></span> Verifying ${emailsToVerify.length} Emails...`;
+        progressBox.style.display = 'block';
+        progressBar.style.width = '30%';
+
+        try {
+            const response = await fetch('/api/verify/bulk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    emails: emailsToVerify,
+                    check_smtp: checkSmtp
+                })
+            });
+
+            progressBar.style.width = '80%';
+            const data = await response.json();
+
+            if (!data.success) {
+                alert(data.error || 'Verification failed.');
+                return;
+            }
+
+            progressBar.style.width = '100%';
+            verifiedResults = data.results || [];
+            updateStatsUI(data.counts);
+            renderResultsTable();
+
+            document.getElementById('export-clean-btn').disabled = false;
+            document.getElementById('push-campaign-btn').disabled = false;
+
+        } catch (err) {
+            alert('Error running email verification: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg> <span>Run Bulk Verification</span>`;
+            setTimeout(() => { progressBox.style.display = 'none'; }, 1000);
+        }
+    }
+
+    function updateStatsUI(counts) {
+        document.getElementById('stat-total').textContent = counts.total;
+        document.getElementById('stat-valid').textContent = counts.valid;
+        document.getElementById('stat-risky').textContent = counts.risky;
+        document.getElementById('stat-invalid').textContent = counts.invalid;
+        document.getElementById('stat-disposable').textContent = counts.disposable;
+
+        const delivPct = counts.total > 0 ? Math.round((counts.deliverable / counts.total) * 100) : 0;
+        document.getElementById('stat-valid-sub').textContent = `${delivPct}% deliverability`;
+        document.getElementById('modal-deliverable-count').textContent = counts.deliverable;
+
+        document.getElementById('count-all').textContent = counts.total;
+        document.getElementById('count-valid').textContent = counts.valid;
+        document.getElementById('count-risky').textContent = counts.risky;
+        document.getElementById('count-invalid').textContent = counts.invalid + counts.disposable;
+    }
+
+    function setTableFilter(filter, el) {
+        activeFilter = filter;
+        document.querySelectorAll('.filter-pill').forEach(b => {
+            b.classList.remove('active');
+            b.classList.add('alignui-btn-secondary');
+        });
+        el.classList.add('active');
+        el.classList.remove('alignui-btn-secondary');
+        renderResultsTable();
+    }
+
+    function searchTable(query) {
+        renderResultsTable(query.toLowerCase().trim());
+    }
+
+    function renderResultsTable(searchQuery = '') {
+        const tbody = document.getElementById('results-tbody');
+        if (!verifiedResults || verifiedResults.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 48px; color: var(--text-muted);">No records found.</td></tr>`;
+            return;
+        }
+
+        let filtered = verifiedResults.filter(r => {
+            if (activeFilter === 'valid') return r.status === 'valid';
+            if (activeFilter === 'risky') return r.status === 'risky';
+            if (activeFilter === 'invalid') return r.status === 'invalid' || r.status === 'disposable';
+            return true;
+        });
+
+        if (searchQuery) {
+            filtered = filtered.filter(r => r.email.toLowerCase().includes(searchQuery) || (r.mx_host && r.mx_host.toLowerCase().includes(searchQuery)));
+        }
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 32px; color: var(--text-muted);">No results match this filter.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(r => {
+            let statusBadge = '';
+            if (r.status === 'valid') {
+                statusBadge = `<span class="alignui-status-pill" style="background: var(--dash-badge-emerald-bg); color: var(--dash-badge-emerald); border: 1px solid rgba(16,185,129,0.3);"><span class="pulse-dot" style="background: currentColor; width: 5px; height: 5px;"></span> DELIVERABLE</span>`;
+            } else if (r.status === 'risky') {
+                statusBadge = `<span class="alignui-status-pill" style="background: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3);">RISKY (ROLE)</span>`;
+            } else if (r.status === 'disposable') {
+                statusBadge = `<span class="alignui-status-pill" style="background: var(--dash-badge-purple-bg); color: var(--dash-badge-purple); border: 1px solid rgba(139, 92, 246, 0.3);">DISPOSABLE</span>`;
+            } else {
+                statusBadge = `<span class="alignui-status-pill" style="background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(239,68,68,0.3);">UNDELIVERABLE</span>`;
+            }
+
+            const mxText = r.mx_host ? `<span style="font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: var(--text-secondary);">${escapeText(r.mx_host)}</span>` : `<span style="color: var(--text-muted); font-size: 0.74rem;">Missing MX</span>`;
+
+            return `
+                <tr class="alignui-tr">
+                    <td class="alignui-td">
+                        <div style="font-weight: 700; color: var(--text-primary); font-size: 0.84rem; font-family: 'JetBrains Mono', monospace;">
+                            ${escapeText(r.email)}
+                        </div>
+                    </td>
+                    <td class="alignui-td">${statusBadge}</td>
+                    <td class="alignui-td">
+                        <div style="font-size: 0.78rem; color: var(--text-secondary);">${escapeText(r.reason)}</div>
+                    </td>
+                    <td class="alignui-td">${mxText}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function exportCSV(type = 'all') {
+        if (!verifiedResults || verifiedResults.length === 0) return;
+        let list = verifiedResults;
+        if (type === 'deliverable') {
+            list = verifiedResults.filter(r => r.deliverable);
+        }
+
+        function quoteCell(value) {
+            const text = String(value ?? '');
+            const safe = /^\s*[=+@-]/.test(text) ? "'" + text : text;
+            return '"' + safe.replaceAll('"', '""') + '"';
+        }
+        const lines = list.map(r => [r.email, r.status, r.deliverable, r.reason, r.mx_host,
+            r.is_role, r.is_disposable].map(quoteCell).join(','));
+        lines.unshift('Email,Status,Deliverable,Reason,MX_Server,Is_Role,Is_Disposable');
+        const encodedUri = URL.createObjectURL(new Blob([lines.join('\r\n')], {type: 'text/csv;charset=utf-8'}));
+        const link = document.createElement('a');
+        link.setAttribute('href', encodedUri);
+        link.setAttribute('download', `verified_emails_${type}_${new Date().toISOString().slice(0,10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(encodedUri), 1000);
+    }
+
+    function openImportModal() {
+        const modal = document.getElementById('import-campaign-modal');
+        modal.style.display = 'flex';
+    }
+
+    function closeImportModal() {
+        document.getElementById('import-campaign-modal').style.display = 'none';
+    }
+
+    async function submitPushToCampaign() {
+        const campaignId = document.getElementById('target-campaign-select').value;
+        if (!campaignId) {
+            alert('Please select a valid campaign.');
+            return;
+        }
+
+        const deliverableContacts = verifiedResults
+            .filter(r => r.deliverable)
+            .map(r => ({
+                email: r.email,
+                business_name: r.username ? r.username.charAt(0).toUpperCase() + r.username.slice(1) : '',
+                website_url: r.domain ? `https://${r.domain}` : ''
+            }));
+
+        if (deliverableContacts.length === 0) {
+            alert('No deliverable contacts to import.');
+            return;
+        }
+
+        const btn = document.getElementById('confirm-push-btn');
+        btn.disabled = true;
+        btn.innerHTML = 'Importing...';
+
+        try {
+            const resp = await fetch('/api/verify/import_to_campaign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    campaign_id: parseInt(campaignId),
+                    contacts: deliverableContacts
+                })
+            });
+            const resData = await resp.json();
+            if (resData.success) {
+                alert(`Successfully pushed ${resData.imported} deliverable contacts to campaign! (${resData.skipped} skipped duplicates)`);
+                closeImportModal();
+            } else {
+                alert(resData.error || 'Failed to import contacts.');
+            }
+        } catch (err) {
+            alert('Error: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<span>Confirm &amp; Import</span>';
+        }
+    }
+</script>
+{% endblock %}

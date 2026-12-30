@@ -1,0 +1,741 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Autonomous SDR Engine{% endblock %}
+{% block breadcrumb %}Outreach Command Center{% endblock %}
+
+{% block content %}
+<!-- ==================== ALIGNUI SUB-HEADER & ACTIONS ==================== -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+    <!-- AlignUI Segmented Control Navigation -->
+    <div class="alignui-segmented-control">
+        <button type="button" class="alignui-segment-tab active">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            <span>Overview</span>
+        </button>
+        <a href="{{ url_for('campaigns') }}" class="alignui-segment-tab">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+            <span>Campaign Fleet</span>
+        </a>
+        <a href="{{ url_for('analytics') }}" class="alignui-segment-tab">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            <span>Funnel &amp; Telemetry</span>
+        </a>
+    </div>
+
+    <!-- Engine Controls & Status -->
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <!-- Engine Status Badge -->
+        <div id="autopilotStatusPill" class="engine-status-badge status-resting" title="Real-time Autopilot State">
+            <span class="engine-status-dot"></span>
+            <span id="statusPillText">Checking engine...</span>
+        </div>
+
+        {% if config.WORKERS_ENABLED %}
+        <button type="button" class="btn-subtle-action {% if settings and settings.autopilot_mode %}is-active{% endif %}" id="autopilotToggleBtn" onclick="toggleAutopilotMode()">
+            <svg id="autopilotToggleIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                {% if settings and settings.autopilot_mode %}
+                    <rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>
+                {% else %}
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                {% endif %}
+            </svg>
+            <span id="autopilotBtnText">{% if settings and settings.autopilot_mode %}Pause Autopilot{% else %}Resume Autopilot{% endif %}</span>
+        </button>
+
+        {% endif %}
+        <form action="{{ url_for('run_engine') }}" method="POST" style="margin:0;">
+            {% if engine_running %}
+                <button type="submit" class="alignui-btn alignui-btn-primary" disabled style="opacity: 0.75; cursor: not-allowed;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="animation: spin 1.2s linear infinite;"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>
+                    <span>Running Cycle...</span>
+                </button>
+            {% else %}
+                <button type="submit" class="alignui-btn alignui-btn-primary">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    <span>Run Cycle</span>
+                </button>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<style>
+@keyframes spin { 100% { transform: rotate(360deg); } }
+
+.engine-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: var(--radius-md);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    border: 1px solid var(--border-color);
+    background: var(--dash-row-bg);
+    color: var(--text-secondary);
+    transition: all 0.2s ease;
+}
+.engine-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.engine-status-badge.status-running {
+    border-color: rgba(16, 185, 129, 0.3);
+    background: rgba(16, 185, 129, 0.06);
+    color: var(--success);
+}
+.engine-status-badge.status-running .engine-status-dot {
+    background: var(--success);
+}
+.engine-status-badge.status-resting {
+    border-color: rgba(245, 158, 11, 0.25);
+    background: rgba(245, 158, 11, 0.05);
+    color: var(--warning);
+}
+.engine-status-badge.status-resting .engine-status-dot {
+    background: var(--warning);
+}
+.engine-status-badge.status-paused {
+    border-color: var(--border-color);
+    background: var(--dash-row-bg);
+    color: var(--text-muted);
+}
+.engine-status-badge.status-paused .engine-status-dot {
+    background: var(--text-muted);
+}
+
+.btn-subtle-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border-radius: var(--radius-md);
+    font-size: 0.8rem;
+    font-weight: 600;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+.btn-subtle-action:hover {
+    background: var(--dash-row-bg);
+    border-color: var(--text-muted);
+}
+.btn-subtle-action.is-active {
+    color: var(--text-secondary);
+}
+</style>
+
+<!-- ==================== ALIGNUI METRIC / STAT CARDS GRID ==================== -->
+<div class="widget-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 28px; gap: 16px;">
+    <!-- Card 1: Total Pool (Emerald Icon) -->
+    <div class="alignui-stat-card">
+        <div class="alignui-stat-inner">
+            <div class="alignui-stat-header">
+                <div class="alignui-stat-tag">
+                    <div class="alignui-icon-box emerald">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    </div>
+                    <span class="alignui-stat-label">Total Pool</span>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div class="alignui-stat-value">{{ metrics.total_qualified }}</div>
+                    <div class="alignui-stat-subtext" style="margin-top: 4px;">Qualified prospects</div>
+                </div>
+                <svg class="alignui-mini-sparkline" viewBox="0 0 60 26" fill="none">
+                    <path d="M2 22 Q 15 12, 28 18 T 46 8 T 58 2" stroke="var(--success)" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M2 22 Q 15 12, 28 18 T 46 8 T 58 2 L 58 26 L 2 26 Z" fill="var(--success)" opacity="0.12"/>
+                </svg>
+            </div>
+            <div class="alignui-stat-footer">
+                <span style="font-size: 0.74rem; font-weight: 600; color: var(--text-muted);">
+                    Qualification rate: <strong style="color: var(--success); font-family: 'JetBrains Mono', monospace;">{{ ((metrics.total_qualified / (metrics.total_raw_found if metrics.total_raw_found > 0 else 1)) * 100)|round }}%</strong>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 2: Outreach Today (Blue Icon) -->
+    <div class="alignui-stat-card">
+        <div class="alignui-stat-inner">
+            <div class="alignui-stat-header">
+                <div class="alignui-stat-tag">
+                    <div class="alignui-icon-box blue">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </div>
+                    <span class="alignui-stat-label">Outreach Today</span>
+                </div>
+                {% if metrics.forms_submitted > 0 %}
+                <span class="alignui-trend-pill neutral" style="font-size: 0.68rem;">+{{ metrics.forms_submitted }} forms</span>
+                {% endif %}
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div class="alignui-stat-value" style="color: var(--info);">{{ metrics.emails_sent }}</div>
+                    <div class="alignui-stat-subtext" style="margin-top: 4px;">Emails dispatched today</div>
+                </div>
+                <svg class="alignui-mini-sparkline" viewBox="0 0 60 26" fill="none">
+                    <path d="M2 24 Q 16 18, 30 10 T 48 12 T 58 3" stroke="var(--info)" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M2 24 Q 16 18, 30 10 T 48 12 T 58 3 L 58 26 L 2 26 Z" fill="var(--info)" opacity="0.12"/>
+                </svg>
+            </div>
+            <div class="alignui-stat-footer" style="display: flex; flex-direction: column; align-items: stretch; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: 600;">
+                    <span>Safe Daily Limit</span>
+                    <span style="color: var(--text-primary); font-family: 'JetBrains Mono', monospace;">{{ metrics.emails_sent }} / {{ metrics.total_daily_limit }}</span>
+                </div>
+                <div class="alignui-meter-track">
+                    {% set pct = ((metrics.emails_sent / (metrics.total_daily_limit if metrics.total_daily_limit > 0 else 1)) * 100)|round %}
+                    <div class="alignui-meter-fill" style="width: {{ pct if pct <= 100 else 100 }}%; background: var(--info);"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 3: Waiting Review (Orange Icon) -->
+    <div class="alignui-stat-card">
+        <div class="alignui-stat-inner">
+            <div class="alignui-stat-header">
+                <div class="alignui-stat-tag">
+                    <div class="alignui-icon-box orange">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    </div>
+                    <span class="alignui-stat-label">Waiting Review</span>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div class="alignui-stat-value" style="color: var(--accent-primary);">{{ metrics.prospects_waiting }}</div>
+                    <div class="alignui-stat-subtext" style="margin-top: 4px;">Dossiers ready for dispatch</div>
+                </div>
+                <svg class="alignui-mini-sparkline" viewBox="0 0 60 26" fill="none">
+                    <path d="M2 20 Q 18 6, 36 14 T 58 4" stroke="var(--accent-primary)" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M2 20 Q 18 6, 36 14 T 58 4 L 58 26 L 2 26 Z" fill="var(--accent-primary)" opacity="0.12"/>
+                </svg>
+            </div>
+            <div class="alignui-stat-footer">
+                <a href="{{ url_for('campaigns') }}" style="font-size: 0.76rem; font-weight: 700; color: var(--accent-primary); display: inline-flex; align-items: center; gap: 4px; text-decoration: none;">
+                    Open Workspace &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 4: Raw Websites Found (Purple Icon) -->
+    <div class="alignui-stat-card">
+        <div class="alignui-stat-inner">
+            <div class="alignui-stat-header">
+                <div class="alignui-stat-tag">
+                    <div class="alignui-icon-box purple">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+                    </div>
+                    <span class="alignui-stat-label">Raw Discovery</span>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div class="alignui-stat-value" style="color: var(--dash-badge-purple);">{{ metrics.total_raw_found }}</div>
+                    <div class="alignui-stat-subtext" style="margin-top: 4px;">Websites audited by AI</div>
+                </div>
+                <svg class="alignui-mini-sparkline" viewBox="0 0 60 26" fill="none">
+                    <path d="M2 22 Q 18 16, 32 18 T 46 10 T 58 3" stroke="var(--dash-badge-purple)" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M2 22 Q 18 16, 32 18 T 46 10 T 58 3 L 58 26 L 2 26 Z" fill="var(--dash-badge-purple)" opacity="0.12"/>
+                </svg>
+            </div>
+            <div class="alignui-stat-footer">
+                <span style="font-size: 0.74rem; font-weight: 600; color: var(--text-muted);">
+                    Filtered out: <strong style="color: var(--warning); font-family: 'JetBrains Mono', monospace;">{{ metrics.total_raw_found - metrics.total_qualified }}</strong>
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MAIN 2-COLUMN WORKSPACE GRID ==================== -->
+<div style="display: grid; grid-template-columns: 2.1fr 1fr; gap: 24px; align-items: start;">
+    <!-- LEFT COLUMN: AlignUI Table & Telemetry Console -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+
+        <!-- Live Engine Activity Stream -->
+        <div class="alignui-terminal">
+            <div class="alignui-terminal-header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 22px; height: 22px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); display: flex; align-items: center; justify-content: center; color: var(--accent-primary);">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+                    </div>
+                    <span style="font-size: 0.8rem; font-weight: 700; color: #f1f5f9; letter-spacing: -0.01em;">Engine Event Stream</span>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace;">
+                    <span id="terminalStatusDot" style="width: 6px; height: 6px; border-radius: 50%; background: #10B981; display: inline-block;"></span>
+                    <span id="terminalStatusTag" style="font-weight: 600;">ACTIVE</span>
+                </div>
+            </div>
+
+            <div class="alignui-terminal-body" id="agent-terminal">
+                <div class="code-line">
+                    <span class="code-time">> SYSTEM</span>
+                    <span class="code-tag" style="color: var(--dash-badge-purple);">[DISCOVERY]</span>
+                    <span class="code-text">Listening for real-time Google Search, Signal Crawler &amp; Form Bot events...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- AlignUI Candidate Fleet Table Card -->
+        <div class="alignui-table-card">
+            <div class="alignui-table-header-wrap">
+                <div>
+                    <h2 style="font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 2px;">Your Target Fleet</h2>
+                    <p style="font-size: 0.78rem; color: var(--text-muted);">Real-time qualified prospects, website gaps, and AI generated dossiers.</p>
+                </div>
+                <a href="{{ url_for('campaigns') }}" class="alignui-btn alignui-btn-secondary alignui-btn-compact">
+                    <span>View All Fleet &rarr;</span>
+                </a>
+            </div>
+
+            <div id="prospects-container">
+            {% if not recent_prospects %}
+            <div style="padding: 48px 20px; text-align: center; color: var(--text-muted);">
+                <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--dash-row-bg); border: 1px solid var(--border-color); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; opacity: 0.6;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </div>
+                <p style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary);">No prospects found yet</p>
+                <p style="font-size: 0.8rem; margin-top: 4px; color: var(--text-secondary);">Click <strong>Run Cycle</strong> above or launch a campaign to discover targets.</p>
+            </div>
+            {% else %}
+            <div style="overflow-x: auto;">
+                <table class="alignui-table">
+                    <thead>
+                        <tr>
+                            <th class="alignui-th">PROSPECT / DOMAIN</th>
+                            <th class="alignui-th">FIT SCORE</th>
+                            <th class="alignui-th">STATUS</th>
+                            <th class="alignui-th align-right">ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in recent_prospects %}
+                        <tr class="alignui-tr">
+                            <td class="alignui-td">
+                                <div class="alignui-prospect-cell">
+                                    <div class="alignui-monogram" style="overflow: hidden; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--monogram-bg, #f4f5f7);">
+                                        {{ (p.business_name or p.contact_email or 'P')[0]|upper }}
+                                    </div>
+                                    <div>
+                                        <div style="font-weight: 700; color: var(--text-primary); font-size: 0.88rem;">{{ p.business_name or 'Target Prospect' }}</div>
+                                        {% if p.website_url %}
+                                        <a href="{{ p.website_url | website_link }}" rel="noopener noreferrer" target="_blank" style="font-size: 0.75rem; color: var(--accent-primary); font-family: 'JetBrains Mono', monospace; display: inline-flex; align-items: center; gap: 4px; text-decoration: none;">
+                                            <span>{{ p.website_url }}</span>
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                        </a>
+                                        {% endif %}
+                                        {% if p.campaign %}
+                                        <div style="font-size: 0.68rem; color: var(--text-muted); margin-top: 4px; font-weight: 500;">
+                                            via <strong style="color: var(--text-primary);">{{ p.campaign.name }}</strong>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="alignui-td">
+                                {% if p.intent_score %}
+                                <span class="alignui-fit-badge {% if p.intent_score >= 85 %}high{% elif p.intent_score >= 70 %}mid{% else %}low{% endif %}">
+                                    <span style="width: 5px; height: 5px; border-radius: 50%; background: currentColor;"></span>
+                                    {{ p.intent_score }}% FIT
+                                </span>
+                                {% else %}
+                                <span style="color: var(--text-muted); font-size: 0.75rem; font-family: 'JetBrains Mono', monospace;">Auditing...</span>
+                                {% endif %}
+                            </td>
+                            <td class="alignui-td">
+                                {% if p.status == 'APPROVED_FOR_EMAIL' or p.status == 'EMAILED' %}
+                                    {% set has_open = p.emails and (p.emails | selectattr('opened_at') | list | length > 0) %}
+                                    {% if has_open %}
+                                    <span class="alignui-status-pill" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.35);">
+                                        <span class="pulse-dot" style="background: currentColor; width: 5px; height: 5px;"></span>
+                                        EMAIL OPENED
+                                    </span>
+                                    {% else %}
+                                    <span class="alignui-status-pill" style="background: var(--dash-badge-purple-bg); color: var(--dash-badge-purple); border: 1px solid rgba(139,92,246,0.3);">
+                                        <span class="pulse-dot" style="background: currentColor; width: 5px; height: 5px;"></span>
+                                        {{ p.status }}
+                                    </span>
+                                    {% endif %}
+                                {% elif p.status == 'APPROVED_FOR_FORM' or p.status == 'FORM_SUBMITTED' %}
+                                    <span class="alignui-status-pill" style="background: var(--dash-badge-emerald-bg); color: var(--dash-badge-emerald); border: 1px solid rgba(16,185,129,0.3);">
+                                        <span class="pulse-dot" style="background: currentColor; width: 5px; height: 5px;"></span>
+                                        {{ p.status }}
+                                    </span>
+                                {% elif p.status == 'REPLIED' %}
+                                    <span class="alignui-status-pill" style="background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid var(--success);">
+                                        <span class="pulse-dot" style="background: currentColor; width: 5px; height: 5px;"></span>
+                                        REPLIED!
+                                    </span>
+                                {% elif p.status == 'BOUNCED' %}
+                                    <span class="alignui-status-pill" style="background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(239,68,68,0.3);">
+                                        Bounced
+                                    </span>
+                                {% else %}
+                                    <span class="alignui-status-pill" style="background: var(--dash-row-bg); color: var(--text-secondary); border: 1px solid var(--border-color);">
+                                        {{ p.status }}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="alignui-td align-right">
+                                {% if p.campaign_id %}
+                                <a href="{{ url_for('prospect_detail', prospect_id=p.id) }}" class="alignui-btn alignui-btn-secondary alignui-btn-compact" style="font-size: 0.72rem; padding: 4px 10px; text-decoration: none;">
+                                    Review Dossier &rarr;
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT COLUMN: AlignUI Side Rail Widgets -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <!-- Widget 1: Funnel & Conversion Share Widget -->
+        <div class="alignui-widget-card">
+            <div class="alignui-widget-title">
+                <span>Funnel &amp; Response Share</span>
+            </div>
+
+            <!-- AlignUI Linear Progress Meters -->
+            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 18px;">
+                <div class="alignui-progress-item" style="margin-bottom:0;">
+                    <div class="alignui-progress-label-row">
+                        <span>OPEN RATE</span>
+                        <span style="color: var(--text-primary); font-family: 'JetBrains Mono', monospace;">{{ metrics.open_rate }}%</span>
+                    </div>
+                    <div class="alignui-progress-track">
+                        <div class="alignui-progress-fill" style="width: {{ metrics.open_rate }}%; background: var(--accent-primary); min-width: {% if metrics.open_rate > 0 %}6px{% else %}0{% endif %};"></div>
+                    </div>
+                </div>
+
+                <div class="alignui-progress-item" style="margin-bottom:0;">
+                    <div class="alignui-progress-label-row">
+                        <span>REPLY RATE</span>
+                        <span style="color: var(--success); font-family: 'JetBrains Mono', monospace;">{{ metrics.reply_rate }}%</span>
+                    </div>
+                    <div class="alignui-progress-track">
+                        <div class="alignui-progress-fill" style="width: {{ metrics.reply_rate }}%; background: var(--success); min-width: {% if metrics.reply_rate > 0 %}6px{% else %}0{% endif %};"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AlignUI Structured Legend -->
+            <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border-color); padding-top: 14px;">
+                <div class="alignui-legend-item">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--info);"></span>
+                        <span style="color: var(--text-secondary); font-weight: 500;">Contact Email Found</span>
+                    </div>
+                    <span style="font-weight: 700; color: var(--info); font-family: 'JetBrains Mono', monospace;">{{ metrics.email_found_rate }}%</span>
+                </div>
+
+                <div class="alignui-legend-item">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--dash-badge-purple);"></span>
+                        <span style="color: var(--text-secondary); font-weight: 500;">Pitches Dispatched</span>
+                    </div>
+                    <span style="font-weight: 700; color: var(--dash-badge-purple); font-family: 'JetBrains Mono', monospace;">{{ metrics.pitch_sent_rate }}%</span>
+                </div>
+
+                <div class="alignui-legend-item">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--accent-primary);"></span>
+                        <span style="color: var(--text-secondary); font-weight: 500;">Opened Emails</span>
+                    </div>
+                    <span style="font-weight: 700; font-family: 'JetBrains Mono', monospace;">{{ metrics.open_rate }}%</span>
+                </div>
+
+                <div class="alignui-legend-item">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--success);"></span>
+                        <span style="color: var(--text-secondary); font-weight: 500;">Positive Replies</span>
+                    </div>
+                    <span style="font-weight: 700; color: var(--success); font-family: 'JetBrains Mono', monospace;">{{ metrics.reply_rate }}%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Widget 2: Autonomous SDR Milestones -->
+        <div class="alignui-widget-card">
+            <div class="alignui-widget-title">
+                <span>Pipeline Milestones</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--accent-primary);"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <div class="alignui-milestone-box">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div class="alignui-icon-box blue" style="width: 26px; height: 26px; font-size: 0.75rem;">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </div>
+                        <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-primary);">Total Scanned</span>
+                    </div>
+                    <span style="font-weight: 800; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem;">{{ metrics.prospects_found }}</span>
+                </div>
+
+                <div class="alignui-milestone-box">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div class="alignui-icon-box emerald" style="width: 26px; height: 26px; font-size: 0.75rem;">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                        </div>
+                        <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-primary);">Total Dispatched</span>
+                    </div>
+                    <span style="font-weight: 800; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem;">{{ metrics.total_dispatched }}</span>
+                </div>
+
+                <div class="alignui-milestone-box">
+                    <div class="alignui-icon-box purple" style="width: 26px; height: 26px; font-size: 0.75rem;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                    </div>
+                    <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-primary); margin-left: 10px; margin-right: auto;">Inbox Replies</span>
+                    <span style="font-weight: 800; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--success);">{{ metrics.total_replied }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Widget 3: Quick Shortcuts -->
+        <div class="alignui-widget-card">
+            <div class="alignui-widget-title">
+                <span>Quick Shortcuts</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <a href="{{ url_for('campaigns') }}" class="alignui-quick-item">
+                    <span style="display: flex; align-items: center; gap: 8px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                        <span>Create New Campaign</span>
+                    </span>
+                    <span>&rarr;</span>
+                </a>
+                <a href="{{ url_for('accounts') }}" class="alignui-quick-item">
+                    <span style="display: flex; align-items: center; gap: 8px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        <span>Connect Mailbox</span>
+                    </span>
+                    <span>&rarr;</span>
+                </a>
+                <a href="{{ url_for('setup') }}" class="alignui-quick-item">
+                    <span style="display: flex; align-items: center; gap: 8px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        <span>API Keys &amp; ICP Target</span>
+                    </span>
+                    <span>&rarr;</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== SSE LIVE FEED SCRIPT & REALTIME POLLING ==================== -->
+<script>
+    const terminal = document.getElementById('agent-terminal');
+
+    function appendLog(data) {
+        const row = document.createElement('div');
+        row.className = 'code-line';
+
+        let tagColor = 'var(--dash-badge-purple)';
+        let textColorClass = 'code-text';
+
+        if (data.status === 'ERROR') {
+            tagColor = 'var(--danger)';
+            textColorClass = 'code-alert';
+        } else if (data.status === 'WARNING') {
+            tagColor = 'var(--warning)';
+            textColorClass = 'code-warn';
+        } else if (data.status === 'SUCCESS') {
+            tagColor = 'var(--dash-badge-emerald)';
+            textColorClass = 'code-success';
+        }
+
+        row.innerHTML = `
+            <span class="code-time">${escapeText(data.timestamp || new Date().toLocaleTimeString())}</span>
+            <span class="code-tag" style="color:${tagColor};">[${escapeText(data.module || 'AGENT')}]</span>
+            <span class="${textColorClass}">${escapeText(data.message || '')}</span>
+        `;
+
+        terminal.appendChild(row);
+        terminal.scrollTop = terminal.scrollHeight;
+
+        if (terminal.children.length > 80) {
+            terminal.removeChild(terminal.firstChild);
+        }
+    }
+
+    // ==================== REAL-TIME AUTOPILOT STATE & COUNTDOWN ====================
+    let autopilotState = {{ autopilot_state | tojson if autopilot_state else '{}' }};
+
+    function formatTime(seconds) {
+        if (seconds <= 0) return "00:00";
+        const m = Math.floor(seconds / 60);
+        const s = Math.floor(seconds % 60);
+        return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function renderAutopilotBadge() {
+        const pill = document.getElementById('autopilotStatusPill');
+        const pillText = document.getElementById('statusPillText');
+        const termTag = document.getElementById('terminalStatusTag');
+        const termDot = document.getElementById('terminalStatusDot');
+        if (!pill || !pillText) return;
+
+        {% if not config.WORKERS_ENABLED %}
+        pill.className = 'engine-status-badge status-paused';
+        pillText.textContent = 'Manual mode';
+        pill.title = 'Background workers are off. Queued messages and forms will wait.';
+        if (termTag) termTag.textContent = 'MANUAL';
+        return;
+        {% endif %}
+        if (!autopilotState || autopilotState.status === 'PAUSED') {
+            pill.className = 'engine-status-badge status-paused';
+            pillText.innerText = 'Autopilot Paused';
+            if (termTag) termTag.innerText = 'PAUSED';
+            if (termDot) termDot.style.background = '#64748b';
+        } else if (autopilotState.status === 'RUNNING') {
+            pill.className = 'engine-status-badge status-running';
+            pillText.innerText = 'Engine Active';
+            if (termTag) termTag.innerText = 'ACTIVE';
+            if (termDot) termDot.style.background = '#10B981';
+        } else if (autopilotState.status === 'RESTING') {
+            pill.className = 'engine-status-badge status-resting';
+            let rem = 0;
+            if (autopilotState.next_cycle_epoch) {
+                rem = Math.max(0, Math.floor(autopilotState.next_cycle_epoch - (Date.now() / 1000)));
+            } else if (autopilotState.seconds_remaining) {
+                rem = Math.max(0, autopilotState.seconds_remaining);
+            }
+            if (rem > 0) {
+                pillText.innerText = `Next cycle in ${formatTime(rem)}`;
+                if (termTag) termTag.innerText = `IDLE (${formatTime(rem)})`;
+                if (termDot) termDot.style.background = '#F59E0B';
+            } else {
+                pillText.innerText = 'Starting cycle...';
+                if (termTag) termTag.innerText = 'STARTING';
+                if (termDot) termDot.style.background = '#10B981';
+            }
+        }
+    }
+
+    // Tick countdown clock every second locally
+    setInterval(() => {
+        if (autopilotState && autopilotState.status === 'RESTING') {
+            renderAutopilotBadge();
+        }
+    }, 1000);
+
+    function syncAutopilotStatus() {
+        fetch('/api/autopilot/status')
+            .then(res => res.json())
+            .then(data => {
+                autopilotState = data;
+                renderAutopilotBadge();
+            })
+            .catch(() => {});
+    }
+
+    renderAutopilotBadge();
+    setInterval(() => {
+        if (!document.hidden) syncAutopilotStatus();
+    }, 8000);
+
+    // Re-sync immediately when returning to tab from sleep / background
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            syncAutopilotStatus();
+            initEventSource();
+        }
+    });
+
+    let sseSource = null;
+    let sseReconnectTimer = null;
+
+    function initEventSource() {
+        if (sseSource) {
+            try { sseSource.close(); } catch(e) {}
+            sseSource = null;
+        }
+        try {
+            sseSource = new EventSource("/api/stream_logs");
+            sseSource.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.status === 'STATE_UPDATE' && data.state) {
+                        autopilotState = data.state;
+                        renderAutopilotBadge();
+                    } else if (data.status !== 'KEEPALIVE') {
+                        appendLog(data);
+                    }
+                } catch(e) {}
+            };
+            sseSource.onerror = function() {
+                try { sseSource.close(); } catch(e) {}
+                sseSource = null;
+                if (!sseReconnectTimer) {
+                    sseReconnectTimer = setTimeout(() => {
+                        sseReconnectTimer = null;
+                        initEventSource();
+                    }, 5000);
+                }
+            };
+        } catch(e) {}
+    }
+
+    initEventSource();
+
+    function toggleAutopilotMode() {
+        fetch('/api/settings/toggle_autopilot', { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                const btn = document.getElementById('autopilotToggleBtn');
+                const text = document.getElementById('autopilotBtnText');
+                const icon = document.getElementById('autopilotToggleIcon');
+                if (data.autopilot_mode) {
+                    text.innerText = 'Pause Autopilot';
+                    btn.classList.add('is-active');
+                    if (icon) icon.innerHTML = '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>';
+                } else {
+                    text.innerText = 'Resume Autopilot';
+                    btn.classList.remove('is-active');
+                    if (icon) icon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
+                }
+                syncAutopilotStatus();
+            })
+            .catch(() => {});
+    }
+
+    // Real-time Dashboard Polling (Updates metrics and table smoothly; throttled to 15s and pauses when tab is in background)
+    setInterval(() => {
+        if (document.hidden) return;
+        fetch(window.location.pathname)
+            .then(res => res.text())
+            .then(html => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+
+                const currentGrid = document.querySelector('.widget-grid');
+                const newGrid = doc.querySelector('.widget-grid');
+                if (currentGrid && newGrid) currentGrid.innerHTML = newGrid.innerHTML;
+
+                const currentProspects = document.getElementById('prospects-container');
+                const newProspects = doc.getElementById('prospects-container');
+                if (currentProspects && newProspects) currentProspects.innerHTML = newProspects.innerHTML;
+            })
+            .catch(() => {});
+    }, 15000);
+</script>
+{% endblock %}

@@ -1,0 +1,755 @@
+{% extends "base.html" %}
+{% block title %}{{ campaign.name }} | Campaign Workspace{% endblock %}
+
+{% block content %}
+<!-- Campaign Header -->
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('campaigns') }}" style="display:inline-flex; align-items:center; gap:6px; font-size: 0.82rem; color: var(--text-muted); font-weight:600; margin-bottom: 8px;">
+            &larr; Back to Campaigns
+        </a>
+        <h1 class="page-title">{{ campaign.name }}</h1>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
+            <span style="font-size:0.82rem; color:var(--text-secondary);">Targeting:</span>
+            <span class="badge" style="background:var(--dash-row-bg); color:var(--text-primary); border-color:var(--border-color);">
+                {{ campaign.target_keywords }}
+            </span>
+            <span class="badge" style="background:var(--dash-row-bg); color:var(--text-muted);">
+                Data Source: {{ campaign.data_source }}
+            </span>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: center;">
+        {% if campaign.status == 'ACTIVE' %}
+            <span class="badge badge-success">● CAMPAIGN ACTIVE</span>
+        {% else %}
+            <span class="badge badge-warning">⏸ CAMPAIGN PAUSED</span>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('toggle_campaign', campaign_id=campaign.id) }}" style="margin: 0;">
+            {% if campaign.status == 'ACTIVE' %}
+                <button type="submit" class="btn-secondary" style="font-size: 0.82rem;">Pause Campaign</button>
+            {% else %}
+                <button type="submit" class="btn-primary" style="font-size: 0.82rem;">Resume Campaign</button>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Workspace Tabs -->
+<div class="workspace-tabs">
+    <button class="workspace-tab active" onclick="switchWorkspaceTab('tab-review', this)" id="review-tab-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        <span>Review Queue</span>
+        <span class="tab-count">{{ draft_prospects|length + form_prospects|length }}</span>
+    </button>
+
+    <button class="workspace-tab" onclick="switchWorkspaceTab('tab-leads', this)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        <span>All Leads</span>
+        <span class="tab-count">{{ all_prospects|length }}</span>
+    </button>
+
+    <button class="workspace-tab" onclick="switchWorkspaceTab('tab-find', this)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <span>Find Leads</span>
+    </button>
+
+    <button class="workspace-tab" onclick="switchWorkspaceTab('tab-import', this)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+        <span>Import List</span>
+    </button>
+
+    <button class="workspace-tab" onclick="switchWorkspaceTab('tab-analytics', this)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+        <span>Performance</span>
+    </button>
+</div>
+
+<!-- ==================== TAB 1: REVIEW WORKBENCH (DEFAULT) ==================== -->
+<div id="tab-review" class="workspace-tab-content" style="display: block;">
+    {% set pending_all = draft_prospects + form_prospects %}
+
+    {% if not pending_all %}
+    <div class="glass-panel" style="padding: 64px 24px; text-align: center;">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--dash-badge-emerald)" stroke-width="1.5" style="margin-bottom: 16px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 6px;">Review Queue Clear</h3>
+        <p style="color: var(--text-secondary); max-width: 460px; margin: 0 auto 20px; font-size:0.88rem;">
+            All qualified sequences have been approved or dispatched. Run the prospector to discover more targets.
+        </p>
+        <form method="POST" action="{{ url_for('run_prospector') }}" style="display:inline-block;">
+            <button type="submit" class="btn-primary">Find More Leads &rarr;</button>
+        </form>
+    </div>
+    {% else %}
+
+    <!-- Bulk Action Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <div style="font-size: 0.85rem; color: var(--text-secondary);">
+            <strong>{{ pending_all|length }}</strong> prospects ready for 1-click review &amp; verification
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center;">
+            <form method="POST" action="{{ url_for('bulk_verify_campaign_emails', campaign_id=campaign.id) }}" style="margin:0;">
+                <button type="submit" class="btn-secondary" style="font-size: 0.8rem; display: inline-flex; align-items: center; gap: 5px;" onclick="this.innerHTML='<span class=\'pulse-dot\' style=\'background:currentColor; width:5px; height:5px;\'></span> Verifying DNS...'; this.disabled=true; this.form.submit();">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+                    <span>Verify Emails</span>
+                </button>
+            </form>
+            <form method="POST" action="{{ url_for('bulk_campaign_action', campaign_id=campaign.id) }}" style="margin:0;">
+                <input type="hidden" name="action" value="reject">
+                <button type="submit" class="btn-ghost" style="color: var(--danger);" onclick="return confirm('Reject all pending prospects in this campaign?');">
+                    Reject All
+                </button>
+            </form>
+            <form method="POST" action="{{ url_for('bulk_campaign_action', campaign_id=campaign.id) }}" style="margin:0;">
+                <input type="hidden" name="action" value="approve">
+                <button type="submit" class="btn-primary" onclick="return confirm('Approve all pending sequences into the sending queue?');">
+                    ✓ Approve All ({{ pending_all|length }})
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Split-Pane Workbench -->
+    <div class="workbench-split">
+        <!-- Left Column: Pending Queue -->
+        <div class="queue-pane">
+            <div class="queue-header">
+                <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">CANDIDATES QUEUE</span>
+                <span class="badge badge-info">{{ pending_all|length }}</span>
+            </div>
+
+            <div class="queue-list" id="queueList">
+                {% for p in pending_all %}
+                <div class="queue-item {% if loop.first %}active{% endif %}" id="q-item-{{ p.id }}" onclick="selectReviewProspect({{ p.id }})">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                        <strong style="color: var(--text-primary); font-size: 0.88rem;">{{ p.business_name or 'Independent Target' }}</strong>
+                        {% if p.intent_score %}
+                        <span class="badge {% if p.intent_score >= 85 %}badge-success{% elif p.intent_score >= 70 %}badge-info{% else %}badge-warning{% endif %}" style="font-size: 0.68rem;">
+                            {{ p.intent_score }} FIT
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div style="font-size: 0.76rem; color: var(--text-muted); font-family:'JetBrains Mono', monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        {{ p.contact_email or p.website_url or 'Contact via Web Form' }}
+                    </div>
+
+                    <div style="display:flex; gap:6px; margin-top:4px;">
+                        {% if p.contact_email and p.status != 'NEEDS_FORM_SUBMIT' %}
+                            <span class="brand-pill" style="font-size:0.62rem;">EMAIL DISPATCH</span>
+                        {% else %}
+                            <span class="badge badge-purple" style="font-size:0.62rem;">FORM BOT</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Right Column: Active Prospect Dossier & Pitch Workbench -->
+        <div class="dossier-pane" id="dossierPane">
+            {% for p in pending_all %}
+            <div class="dossier-card" id="dossier-{{ p.id }}" style="display: {% if loop.first %}flex{% else %}none{% endif %}; flex-direction:column; height:100%;">
+                <!-- Dossier Header -->
+                <div class="dossier-header">
+                    <div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--text-primary); margin:0;">{{ p.business_name or 'Target Prospect' }}</h2>
+                            <button type="button" class="channel-badge-btn" onclick="toggleProspectChannel({{ p.id }}, this)" title="Click to switch between Email and Contact Form dispatch">
+                                <span class="channel-icon">{% if p.status == 'NEEDS_FORM_SUBMIT' %}📝{% else %}📧{% endif %}</span>
+                                <span class="channel-label">{% if p.status == 'NEEDS_FORM_SUBMIT' %}Form Dispatch{% else %}Email Outreach{% endif %}</span>
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                            </button>
+                        </div>
+                        {% if p.website_url %}
+                        <a href="{{ p.website_url | website_link }}" rel="noopener noreferrer" target="_blank" style="font-size: 0.8rem; color: var(--accent-primary); font-family:'JetBrains Mono', monospace; display:inline-flex; align-items:center; gap:4px; margin-top:3px;">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                            {{ p.website_url }} ↗
+                        </a>
+                        {% endif %}
+                    </div>
+
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        {% if p.intent_score %}
+                        <span class="badge {% if p.intent_score >= 85 %}badge-success{% elif p.intent_score >= 70 %}badge-info{% else %}badge-warning{% endif %}" style="padding:4px 10px; font-weight:800;">{{ p.intent_score }}/100 FIT SCORE</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Dossier Scrollable Content -->
+                <div class="dossier-body">
+                    <!-- AI Research & Evidence Brief (Supports JSON structured data or raw text) -->
+                    {% if p.research_brief %}
+                    <div class="dossier-intel-box" id="brief-box-{{ p.id }}" style="background: var(--accent-bg); border-left: 3px solid var(--accent-primary); padding: 14px 16px; border-radius: 0 var(--radius-md) var(--radius-md) 0;">
+                        <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 800; color: var(--accent-primary); letter-spacing: 0.05em; margin-bottom: 6px; display:flex; align-items:center; justify-content:space-between;">
+                            <span style="display:flex; align-items:center; gap:6px;">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                                Evidence-Based Website Signals
+                            </span>
+                            <span style="font-size:0.7rem; font-weight:600; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">Crawl Analysis</span>
+                        </div>
+
+                        <div id="brief-text-{{ p.id }}" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;">
+                            {{ p.research_brief }}
+                        </div>
+
+                        <!-- Dynamic Signal Badges & 3-Pillar Score Container (Parsed by JS) -->
+                        <div id="brief-structured-{{ p.id }}" style="display:none; margin-top:10px;">
+                            <!-- Signal Badges -->
+                            <div class="signals-badge-row" id="signals-row-{{ p.id }}" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+
+                            <!-- 3-Pillar Scores -->
+                            <div class="pillar-scores-grid">
+                                <div class="pillar-score-card">
+                                    <div class="pillar-score-label">1. Relevance</div>
+                                    <div class="pillar-score-value" id="score-rel-{{ p.id }}" style="color:var(--info);">95%</div>
+                                    <div class="pillar-bar-track"><div class="pillar-bar-fill" id="bar-rel-{{ p.id }}" style="background:var(--info); width:95%;"></div></div>
+                                </div>
+                                <div class="pillar-score-card">
+                                    <div class="pillar-score-label">2. Urgency</div>
+                                    <div class="pillar-score-value" id="score-urg-{{ p.id }}" style="color:var(--warning);">88%</div>
+                                    <div class="pillar-bar-track"><div class="pillar-bar-fill" id="bar-urg-{{ p.id }}" style="background:var(--warning); width:88%;"></div></div>
+                                </div>
+                                <div class="pillar-score-card">
+                                    <div class="pillar-score-label">3. Reachability</div>
+                                    <div class="pillar-score-value" id="score-rea-{{ p.id }}" style="color:var(--success);">98%</div>
+                                    <div class="pillar-bar-track"><div class="pillar-bar-fill" id="bar-rea-{{ p.id }}" style="background:var(--success); width:98%;"></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Live Pitch Editor Form -->
+                    <form method="POST" action="{{ url_for('approve_sequence', prospect_id=p.id) }}" id="approve-form-{{ p.id }}" style="display:flex; flex-direction:column; gap:14px; margin:0;">
+
+                        <!-- Sequence Step Switcher Tabs -->
+                        <div class="seq-tabs-bar">
+                            <button type="button" class="seq-tab-btn active" id="tab-btn-{{ p.id }}-1" onclick="switchSequenceStep({{ p.id }}, 1)">
+                                <span>01.</span> Hook Pitch
+                            </button>
+                            <button type="button" class="seq-tab-btn" id="tab-btn-{{ p.id }}-2" onclick="switchSequenceStep({{ p.id }}, 2)">
+                                <span>02.</span> Value Follow-up
+                            </button>
+                            <button type="button" class="seq-tab-btn" id="tab-btn-{{ p.id }}-3" onclick="switchSequenceStep({{ p.id }}, 3)">
+                                <span>03.</span> Final Breakup
+                            </button>
+                            <button type="button" class="seq-tab-btn" id="tab-btn-{{ p.id }}-0" onclick="switchSequenceStep({{ p.id }}, 0)">
+                                <span>📝</span> Web Form
+                            </button>
+                        </div>
+
+                        <!-- Tone Switcher & Tools -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap:wrap; gap:8px;">
+                            <div class="tone-selector-bar">
+                                <span style="font-size:0.7rem; color:var(--text-muted); font-weight:700; margin-right:4px;">AI TONE:</span>
+                                <button type="button" class="tone-btn active" onclick="rewritePitchTone({{ p.id }}, currentActiveStep[{{ p.id }}] || 1, 'direct', this)">Direct</button>
+                                <button type="button" class="tone-btn" onclick="rewritePitchTone({{ p.id }}, currentActiveStep[{{ p.id }}] || 1, 'casual', this)">Casual</button>
+                                <button type="button" class="tone-btn" onclick="rewritePitchTone({{ p.id }}, currentActiveStep[{{ p.id }}] || 1, 'exec', this)">Executive</button>
+                            </div>
+
+                            <span id="rewrite-status-{{ p.id }}" style="font-size:0.75rem; color:var(--text-muted); font-family:'JetBrains Mono', monospace;"></span>
+                        </div>
+
+                        <!-- Email Step Panels -->
+                        {% if p.emails %}
+                            {% for email in p.emails|sort(attribute='sequence_step') %}
+                            <div class="step-panel" id="step-panel-{{ p.id }}-{{ email.sequence_step }}" style="display: {% if email.sequence_step == 1 %}block{% else %}none{% endif %}; background: var(--bg-surface-hover); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                    <span style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:var(--accent-primary);">
+                                        Sequence Step {{ email.sequence_step }} &bull; {% if email.sequence_step == 1 %}Initial Hook Outreach{% elif email.sequence_step == 2 %}Value Follow-Up (+3 Days){% else %}Breakup &amp; Close Loop (+7 Days){% endif %}
+                                    </span>
+                                </div>
+
+                                <input type="hidden" name="email_id_{{ email.sequence_step }}" value="{{ email.id }}">
+                                <div class="form-group" style="margin-bottom:8px;">
+                                    <input type="text" name="subject_{{ email.sequence_step }}" id="subject-{{ p.id }}-{{ email.sequence_step }}" value="{{ email.subject }}" class="form-control" style="font-weight:600; font-size:0.85rem;" placeholder="Subject Line">
+                                </div>
+                                <div class="form-group">
+                                    <textarea name="body_{{ email.sequence_step }}" id="body-{{ p.id }}-{{ email.sequence_step }}" class="form-control" style="min-height:140px; font-size:0.84rem; line-height:1.6;" placeholder="Email message body...">{{ email.body }}</textarea>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+
+                        <!-- Web Form Submission Panel -->
+                        <div class="step-panel" id="step-panel-{{ p.id }}-0" style="display: {% if not p.emails %}block{% else %}none{% endif %}; background: var(--bg-surface-hover); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                            <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:var(--accent-primary); margin-bottom:8px;">
+                                Playwright Autonomous Contact Form Message (Under 150 words)
+                            </div>
+                            <textarea name="form_message" id="body-{{ p.id }}-0" class="form-control" style="min-height:140px; font-size:0.84rem; line-height:1.6;" placeholder="Form submission pitch...">{{ p.form_submitted_message or (p.emails[0].body if p.emails else 'Hello from Yoppy outreach.') }}</textarea>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Dossier Action Footer -->
+                <div style="padding: 14px 20px; border-top: 1px solid var(--border-color); background: var(--dash-row-bg); display:flex; justify-content:space-between; align-items:center;">
+                    <form method="POST" action="{{ url_for('reject_sequence', prospect_id=p.id) }}" style="margin:0;">
+                        <button type="submit" class="btn-danger">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            Reject Candidate
+                        </button>
+                    </form>
+
+                    <button type="button" class="btn-primary" onclick="document.getElementById('approve-form-{{ p.id }}').submit();">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        Approve &amp; Dispatch
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ==================== TAB 2: ALL LEADS ==================== -->
+<div id="tab-leads" class="workspace-tab-content" style="display: none;">
+    <div id="realtime-data-container">
+        {% if all_prospects %}
+        <div class="glass-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; gap: 10px;">
+                <div style="font-size: 0.88rem; font-weight: 700; color: var(--text-primary);">
+                    Campaign Leads Database
+                    <span style="font-weight: normal; color: var(--text-muted); font-size: 0.8rem; margin-left: 6px;">({{ all_prospects|length }} total)</span>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <a href="{{ url_for('export_csv', campaign_id=campaign.id, filter='qualified') }}" class="btn-primary" style="font-size: 0.78rem; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px;" title="Export qualified campaign leads">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Export Qualified CSV</span>
+                    </a>
+                    <a href="{{ url_for('export_csv', campaign_id=campaign.id) }}" class="btn-secondary" style="font-size: 0.78rem; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px;" title="Export all campaign leads">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Export All CSV</span>
+                    </a>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>Prospect / Domain</th>
+                            <th>Contact Info</th>
+                            <th>Fit Score</th>
+                            <th>Current Status</th>
+                            <th>Discovery Channel</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prospect in all_prospects %}
+                        <tr onclick="window.location.href='{{ url_for('prospect_detail', prospect_id=prospect.id) }}'" style="cursor: pointer;">
+                            <td>
+                                <div style="font-weight: 700; color: var(--text-primary);">{{ prospect.business_name or 'Unknown Target' }}</div>
+                                {% if prospect.website_url %}
+                                <a href="{{ prospect.website_url | website_link }}" rel="noopener noreferrer" target="_blank" onclick="event.stopPropagation();" style="font-size: 0.78rem; color: var(--accent-primary); font-family:'JetBrains Mono', monospace;">
+                                    {{ prospect.website_url }} ↗
+                                </a>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div style="color: var(--text-secondary); font-size: 0.85rem;">{{ prospect.contact_email or 'No Direct Email' }}</div>
+                                {% if prospect.phone_number %}
+                                <div style="font-size: 0.75rem; color: var(--text-muted); font-family:'JetBrains Mono', monospace;">{{ prospect.phone_number }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if prospect.intent_score %}
+                                <span class="badge {% if prospect.intent_score >= 85 %}badge-success{% elif prospect.intent_score >= 70 %}badge-info{% else %}badge-warning{% endif %}">
+                                    {{ prospect.intent_score }}/100
+                                </span>
+                                {% else %}
+                                <span style="color: var(--text-muted); font-size:0.75rem;">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if prospect.status == 'APPROVED_FOR_EMAIL' or prospect.status == 'QUEUED' %}
+                                    <span class="badge badge-success">Queued in Gmail</span>
+                                {% elif prospect.status == 'FORM_SUBMITTED' %}
+                                    <span class="badge badge-success">Form Submitted</span>
+                                {% elif prospect.status == 'DRAFTED' or prospect.status == 'NEEDS_FORM_SUBMIT' %}
+                                    <span class="badge badge-warning">Waiting Review</span>
+                                {% elif prospect.status == 'REJECTED_COMPETITOR' %}
+                                    <span class="badge badge-danger">Competitor Filtered</span>
+                                {% elif prospect.status == 'REPLIED' %}
+                                    <span class="badge badge-success">Replied</span>
+                                {% elif prospect.status == 'BOUNCED' %}
+                                    <span class="badge badge-danger">Bounced</span>
+                                {% elif prospect.status in ('EMAILED', 'SENT') %}
+                                    {% set has_open = prospect.emails and (prospect.emails | selectattr('opened_at') | list | length > 0) %}
+                                    {% if has_open %}
+                                        <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.35); display: inline-flex; align-items: center; gap: 4px;">
+                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                            Email Opened
+                                        </span>
+                                    {% else %}
+                                        <span class="badge badge-success">Dispatched</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="badge" style="background:var(--dash-row-bg); color:var(--text-secondary);">{{ prospect.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if prospect.source == 'CSV_IMPORT' %}
+                                    <span class="badge badge-purple">CSV Import</span>
+                                {% elif prospect.source == 'MAPS' %}
+                                    <span class="badge badge-success">Google Maps</span>
+                                {% else %}
+                                    <span class="badge badge-info">Search Crawler</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+        <div class="glass-panel" style="padding: 64px 24px; text-align: center;">
+            <h3 style="margin-bottom: 8px; font-weight:700;">No leads discovered yet</h3>
+            <p style="color: var(--text-secondary); max-width:460px; margin:0 auto 16px; font-size:0.88rem;">Use the "Find Leads" tab to search the live web, or "Import List" to upload contacts.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ==================== TAB 3: FIND LEADS ==================== -->
+<div id="tab-find" class="workspace-tab-content" style="display: none;">
+    <div class="glass-panel" style="padding: 28px;">
+        <h2 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 6px;">Live Web Lead Discovery</h2>
+        <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 20px;">
+            Target search engines and maps to discover candidate businesses, crawl their sites, filter out directories, and extract decision-maker contacts.
+        </p>
+
+        <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 24px;">
+            <form method="POST" action="{{ url_for('run_prospector') }}" style="margin: 0;">
+                <button type="submit" class="btn-primary">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    Scrape Candidate Leads Now
+                </button>
+            </form>
+            <form method="POST" action="{{ url_for('run_generator') }}" style="margin: 0;">
+                <button type="submit" class="btn-secondary">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                    Draft Sequences with AI
+                </button>
+            </form>
+        </div>
+
+        <div style="background: var(--bg-surface-hover); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+            <div class="form-label" style="margin-bottom: 4px;">Configured Seed Query</div>
+            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); font-family:'JetBrains Mono', monospace;">{{ campaign.target_keywords }}</div>
+            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 6px;">Search Depth: Page {{ campaign.last_search_page }} &bull; Sources: Live Google SERP + Maps</div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 4: IMPORT LIST ==================== -->
+<div id="tab-import" class="workspace-tab-content" style="display: none;">
+    <div class="glass-panel" style="padding: 28px;">
+        <h2 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 6px;">Import CSV Contact List</h2>
+        <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 20px;">
+            Preview your first five rows and match columns before importing. Duplicate emails in this campaign are skipped.
+        </p>
+
+        <div id="csv-drop-zone" style="border: 2px dashed var(--border-color); border-radius: var(--radius-md); padding: 48px; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--dash-row-bg);"
+             onclick="document.getElementById('csv-file-input').click();">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.5" style="margin-bottom: 12px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Click or Drag &amp; Drop CSV File</div>
+            <div style="font-size: 0.82rem; color: var(--text-muted);">Requires an <strong>email</strong> column. Other fields (domain, company) auto-mapped.</div>
+            <input type="file" id="csv-file-input" accept=".csv" style="display: none;" onchange="handleCSVFile(this.files[0]);">
+        </div>
+
+        <div id="csv-preview-area" style="display: none; margin-top: 24px;">
+            <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 12px;">Map CSV Columns</h3>
+            <div class="table-wrap" style="margin-bottom: 20px;">
+                <table id="csv-preview-table" class="modern-table"></table>
+            </div>
+
+            <form id="csv-import-form" method="POST" enctype="multipart/form-data" action="{{ url_for('import_csv', campaign_id=campaign.id) }}">
+                <input type="hidden" id="csv-raw-data" name="csv_data" value="">
+                <input type="hidden" id="csv-column-mapping" name="column_mapping" value="">
+
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <button type="submit" id="csv-import-btn" class="btn-primary">Import Contacts</button>
+                    <button type="button" class="btn-secondary" onclick="resetCSVUpload();">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TAB 5: CAMPAIGN PERFORMANCE ==================== -->
+<div id="tab-analytics" class="workspace-tab-content" style="display: none;">
+    <div class="widget-grid">
+        <div class="widget">
+            <div class="widget-title">Total Leads</div>
+            <div class="widget-value">{{ all_prospects|length }}</div>
+        </div>
+        <div class="widget">
+            <div class="widget-title">Offers Sent</div>
+            <div class="widget-value" style="color:var(--success);">{{ stats.total_sent }}</div>
+        </div>
+        <div class="widget">
+            <div class="widget-title">Open Rate</div>
+            <div class="widget-value">{{ stats.open_rate }}%</div>
+        </div>
+        <div class="widget">
+            <div class="widget-title">Reply Rate</div>
+            <div class="widget-value" style="color:var(--success);">{{ stats.reply_rate }}%</div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== WORKSPACE SCRIPTS ==================== -->
+<script>
+    const currentActiveStep = {};
+
+    function switchWorkspaceTab(tabId, btnElement) {
+        document.querySelectorAll('.workspace-tab-content').forEach(el => el.style.display = 'none');
+        const target = document.getElementById(tabId);
+        if (target) target.style.display = 'block';
+        document.querySelectorAll('.workspace-tab').forEach(btn => btn.classList.remove('active'));
+        if (btnElement) btnElement.classList.add('active');
+    }
+
+    function selectReviewProspect(prospectId) {
+        // Toggle active queue item
+        document.querySelectorAll('.queue-item').forEach(el => el.classList.remove('active'));
+        const qItem = document.getElementById(`q-item-${prospectId}`);
+        if (qItem) qItem.classList.add('active');
+
+        // Toggle active dossier
+        document.querySelectorAll('.dossier-card').forEach(el => el.style.display = 'none');
+        const dossier = document.getElementById(`dossier-${prospectId}`);
+        if (dossier) dossier.style.display = 'flex';
+    }
+
+    function switchSequenceStep(prospectId, step) {
+        currentActiveStep[prospectId] = step;
+
+        // Update tab buttons
+        const dossier = document.getElementById(`dossier-${prospectId}`);
+        if (!dossier) return;
+        dossier.querySelectorAll('.seq-tab-btn').forEach(btn => btn.classList.remove('active'));
+        const activeBtn = document.getElementById(`tab-btn-${prospectId}-${step}`);
+        if (activeBtn) activeBtn.classList.add('active');
+
+        // Toggle step panels
+        dossier.querySelectorAll('.step-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(`step-panel-${prospectId}-${step}`);
+        if (targetPanel) targetPanel.style.display = 'block';
+    }
+
+    function toggleProspectChannel(prospectId, btnElement) {
+        btnElement.style.opacity = '0.6';
+        fetch(`/api/prospect/${prospectId}/switch_channel`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const icon = btnElement.querySelector('.channel-icon');
+                const label = btnElement.querySelector('.channel-label');
+                if (data.channel === 'form') {
+                    if (icon) icon.innerText = '📝';
+                    if (label) label.innerText = 'Form Dispatch';
+                    switchSequenceStep(prospectId, 0);
+                } else {
+                    if (icon) icon.innerText = '📧';
+                    if (label) label.innerText = 'Email Outreach';
+                    switchSequenceStep(prospectId, 1);
+                }
+            } else {
+                alert(data.error || 'Failed to switch channel');
+            }
+        })
+        .catch(() => alert('Network error while switching channel'))
+        .finally(() => btnElement.style.opacity = '1');
+    }
+
+    function rewritePitchTone(prospectId, step, tone, btnElement) {
+        const statusSpan = document.getElementById(`rewrite-status-{{ prospectId }}`) || document.querySelector(`#dossier-${prospectId} #rewrite-status-${prospectId}`);
+        if (statusSpan) statusSpan.innerText = 'Rewriting with AI...';
+
+        if (btnElement) {
+            btnElement.parentElement.querySelectorAll('.tone-btn').forEach(b => b.classList.remove('active'));
+            btnElement.classList.add('active');
+        }
+
+        const effectiveStep = currentActiveStep[prospectId] !== undefined ? currentActiveStep[prospectId] : (step || 1);
+
+        fetch(`/api/prospect/${prospectId}/rewrite_pitch`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ step: effectiveStep, tone: tone })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                const subInput = document.getElementById(`subject-${prospectId}-${effectiveStep}`);
+                const bodyText = document.getElementById(`body-${prospectId}-${effectiveStep}`);
+                if (subInput && data.subject) subInput.value = data.subject;
+                if (bodyText && data.body) bodyText.value = data.body;
+                if (statusSpan) statusSpan.innerText = `✓ Rewritten (${tone.toUpperCase()})`;
+                setTimeout(() => { if (statusSpan) statusSpan.innerText = ''; }, 3000);
+            } else {
+                if (statusSpan) statusSpan.innerText = 'Rewrite failed.';
+            }
+        })
+        .catch(() => {
+            if (statusSpan) statusSpan.innerText = 'Network error.';
+        });
+    }
+
+    // CSV Handling
+    let csvRows = [];
+    let csvHeaders = [];
+
+    const dropZone = document.getElementById('csv-drop-zone');
+    dropZone.addEventListener('dragover', event => event.preventDefault());
+    dropZone.addEventListener('drop', event => {
+        event.preventDefault();
+        handleCSVFile(event.dataTransfer.files[0]);
+    });
+
+    async function handleCSVFile(file) {
+        if (!file || !file.name.toLowerCase().endsWith('.csv')) {
+            alert('Please upload a .csv file');
+            return;
+        }
+        try {
+            const text = await file.text();
+            const response = await fetch('/api/csv/preview', {method: 'POST', body: text});
+            if (response.status === 413) throw new Error('CSV exceeds the upload limit.');
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error);
+            csvHeaders = data.headers;
+            csvRows = data.rows;
+            document.getElementById('csv-raw-data').value = text;
+            renderCSVPreview(data.count);
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    function renderCSVPreview(count) {
+        const fieldOptions = ['-- skip --', 'email', 'business_name', 'first_name', 'website_url', 'phone'];
+        const previewRows = csvRows.slice(0, 5);
+
+        let html = '<thead><tr>';
+        csvHeaders.forEach((h, i) => {
+            let detected = '-- skip --';
+            const lower = h.toLowerCase().replace(/[^a-z]/g, '');
+            if (['email', 'emailaddress', 'contactemail', 'mail'].includes(lower)) detected = 'email';
+            else if (['company', 'businessname', 'companyname', 'business'].includes(lower)) detected = 'business_name';
+            else if (['name', 'firstname', 'first', 'contactname'].includes(lower)) detected = 'first_name';
+            else if (['website', 'url', 'websiteurl', 'site', 'domain'].includes(lower)) detected = 'website_url';
+            else if (['phone', 'phonenumber', 'tel'].includes(lower)) detected = 'phone';
+
+            html += `<th>
+                <div style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 4px;">${escapeText(h)}</div>
+                <select class="form-control csv-col-select" data-col-index="${i}" style="padding: 4px 6px; font-size: 0.78rem;">
+                    ${fieldOptions.map(f => `<option value="${f}" ${f === detected ? 'selected' : ''}>${f}</option>`).join('')}
+                </select>
+            </th>`;
+        });
+        html += '</tr></thead><tbody>';
+
+        previewRows.forEach(row => {
+            html += '<tr>';
+            row.forEach(val => {
+                html += `<td>${escapeText(val)}</td>`;
+            });
+            html += '</tr>';
+        });
+        html += '</tbody>';
+
+        document.getElementById('csv-preview-table').innerHTML = html;
+        document.getElementById('csv-preview-area').style.display = 'block';
+        document.getElementById('csv-drop-zone').style.display = 'none';
+        document.getElementById('csv-import-btn').textContent = `Import ${count} Contacts`;
+    }
+
+    document.addEventListener('submit', function(e) {
+        if (e.target.id === 'csv-import-form') {
+            const selects = document.querySelectorAll('.csv-col-select');
+            const mapping = {};
+            selects.forEach(s => { if (s.value !== '-- skip --') mapping[s.dataset.colIndex] = s.value; });
+
+            if (!Object.values(mapping).includes('email')) {
+                e.preventDefault();
+                alert('You must map at least one column to "email".');
+                return;
+            }
+            if (new Set(Object.values(mapping)).size !== Object.keys(mapping).length) {
+                e.preventDefault();
+                alert('Select each field only once. Choose skip for duplicate columns.');
+                return;
+            }
+            document.getElementById('csv-column-mapping').value = JSON.stringify(mapping);
+        }
+    });
+
+    function resetCSVUpload() {
+        csvRows = []; csvHeaders = [];
+        document.getElementById('csv-file-input').value = '';
+        document.getElementById('csv-preview-area').style.display = 'none';
+        document.getElementById('csv-drop-zone').style.display = '';
+        document.getElementById('csv-raw-data').value = '';
+    }
+
+    // Auto-parse structured research briefs on load
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.dossier-card').forEach(card => {
+            const pId = card.id.replace('dossier-', '');
+            const briefTextEl = document.getElementById(`brief-text-${pId}`);
+            const structuredBox = document.getElementById(`brief-structured-${pId}`);
+            const signalsRow = document.getElementById(`signals-row-${pId}`);
+
+            if (!briefTextEl || !structuredBox) return;
+
+            const raw = briefTextEl.innerText.trim();
+            if (raw.startsWith('{') && raw.endsWith('}')) {
+                try {
+                    const data = JSON.parse(raw);
+                    if (data.text) {
+                        briefTextEl.innerText = data.text;
+                    }
+                    if (data.signals && Array.isArray(data.signals) && data.signals.length > 0) {
+                        const palette = ['signal-tag-cyan', 'signal-tag-emerald', 'signal-tag-blue', 'signal-tag-purple', 'signal-tag-amber', 'signal-tag-rose', 'signal-tag-indigo'];
+                        signalsRow.innerHTML = data.signals.map((s, idx) => `
+                            <span class="signal-tag ${palette[idx % palette.length]}">
+                                <span class="signal-tag-dot"></span>
+                                ${escapeText(s)}
+                            </span>
+                        `).join('');
+                    } else {
+                        signalsRow.style.display = 'none';
+                    }
+                    if (data.scores) {
+                        const rel = data.scores.relevance || 90;
+                        const urg = data.scores.urgency || 85;
+                        const rea = data.scores.reachability || 95;
+
+                        document.getElementById(`score-rel-${pId}`).innerText = `${rel}%`;
+                        document.getElementById(`bar-rel-${pId}`).style.width = `${rel}%`;
+
+                        document.getElementById(`score-urg-${pId}`).innerText = `${urg}%`;
+                        document.getElementById(`bar-urg-${pId}`).style.width = `${urg}%`;
+
+                        document.getElementById(`score-rea-${pId}`).innerText = `${rea}%`;
+                        document.getElementById(`bar-rea-${pId}`).style.width = `${rea}%`;
+                    }
+                    structuredBox.style.display = 'block';
+                } catch (e) {
+                    // Fallback to plain text
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}
