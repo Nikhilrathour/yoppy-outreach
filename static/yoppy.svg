@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Yoppy Outreach</title>
+  <rect x="1" y="1" width="126" height="126" rx="30" fill="#19130f" stroke="#402d22" stroke-width="2"/>
+  <path fill="#fff0ce" d="M36 17C37.5 27 39 28.5 49 30C39 31.5 37.5 33 36 43C34.5 33 33 31.5 23 30C33 28.5 34.5 27 36 17Z"/>
+  <path fill="#ff5b14" d="M12 57 111 24 72 99 56 82 30 101 36 68Z"/>
+  <path fill="#b53509" d="M30 101 43 71 56 82Z"/>
+  <path fill="#ff6519" d="M36 68 43 71 30 101Z"/>
+  <path fill="#fff0ce" d="M36 68 111 24 43 71Z"/>
+  <path fill="#19130f" d="M43 71 111 24 50 77Z"/>
+</svg>

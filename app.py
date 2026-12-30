@@ -54,7 +54,7 @@ if app.config["ADMIN_PASSWORD"]:
 @app.before_request
 def protect_workspace():
     # Public callbacks have their own checks. Never serve local screenshots or dumps.
-    if request.endpoint == "static" and request.view_args["filename"] != "style.css":
+    if request.endpoint == "static" and request.view_args["filename"] not in {"style.css", "yoppy.svg"}:
         return "Not found", 404
     if request.endpoint in {"track_open", "verify_instagram_webhook", "handle_instagram_webhook"}:
         return

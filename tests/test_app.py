@@ -65,12 +65,21 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.client.get("/", base_url="http://other.invalid").status_code, 400)
         self.assertEqual(self.client.get("/", environ_base={"REMOTE_ADDR": "192.0.2.1"}).status_code, 403)
         self.assertEqual(self.client.get("/static/screenshot/private.png").status_code, 404)
+        self.assertEqual(self.client.get("/static/other.svg").status_code, 404)
         for headers in ({}, {"Origin": "https://other.invalid"}):
             self.assertEqual(self.client.post("/setup", headers=headers).status_code, 403)
         with patch.dict(app.config, ADMIN_PASSWORD="test-only"):
             self.assertEqual(self.client.get("/api/export_csv").status_code, 401)
             self.assertEqual(self.client.get("/", auth=("admin", "wrong")).status_code, 401)
             self.assertEqual(self.client.get("/", auth=("admin", "test-only")).status_code, 200)
+
+    def test_workspace_brand(self):
+        html = self.client.get("/").data
+        self.assertIn(b'href="/static/yoppy.svg"', html)
+        self.assertIn(b'src="/static/yoppy.svg"', html)
+        with self.client.get("/static/yoppy.svg") as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.mimetype, "image/svg+xml")
 
     def test_settings_keep_replace_and_clear(self):
         self.post("/setup", data={"gemini_api_key": "demo-private-value"})

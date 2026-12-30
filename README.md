@@ -1,4 +1,4 @@
-# Yoppy Outreach
+# ![Yoppy Outreach](docs/brand/yoppy-outreach.png)
 
 A single-user Flask workspace for managing outreach campaigns. Import contacts, review drafts, connect a mailbox, and track replies in a local SQLite database. You can try campaign management and CSV import without an API key.
 
@@ -80,3 +80,9 @@ With the virtual environment activated, run `python -m unittest discover -s test
 - `templates/` and `static/` contain the dashboard.
 
 See [Contributing](CONTRIBUTING.md) and the [MIT license](LICENSE).
+
+## Brand assets
+
+<img src="static/yoppy.svg" alt="Orange paper plane and a cream star" width="64" height="64">
+
+[Vector logo](static/yoppy.svg) · [512 × 512 avatar](docs/brand/yoppy.png) · [README banner](docs/brand/yoppy-outreach.png)

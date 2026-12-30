@@ -159,62 +159,14 @@ button {
 .brand-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0 8px 24px;
-    border-bottom: 1px solid var(--border-color);
-    margin-bottom: 16px;
-}
-
-.brand-mark-wrap {
-    display: flex;
-    align-items: center;
     gap: 10px;
-}
-
-.brand-mark {
-    width: 32px;
-    height: 32px;
-    background: var(--accent-primary);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #FFFFFF;
-    font-weight: 900;
-    font-size: 1.1rem;
-    box-shadow: 0 0 15px rgba(250, 90, 30, 0.4);
-}
-
-.brand-title {
-    font-size: 1.05rem;
+    margin: 0 0 12px;
+    padding: 6px 8px 14px;
+    font-size: 1.125rem;
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.04em;
+    text-decoration: none;
     color: var(--text-primary);
-}
-
-.brand-logo-img {
-    height: 48px;
-    max-width: 100%;
-    object-fit: contain;
-    transition: transform 0.2s ease, opacity 0.2s ease;
-}
-
-.brand-logo-img:hover {
-    transform: scale(1.02);
-}
-
-[data-theme="dark"] .logo-dark {
-    display: block !important;
-}
-[data-theme="dark"] .logo-light {
-    display: none !important;
-}
-
-[data-theme="light"] .logo-dark {
-    display: none !important;
-}
-[data-theme="light"] .logo-light {
-    display: block !important;
 }
 
 /* Navigation Menu */

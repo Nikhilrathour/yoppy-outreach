@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Yoppy | {% block title %}Outreach Automation{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.2">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='yoppy.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.3">
     <script>
         function escapeText(value) {
             const node = document.createElement('span');
@@ -22,12 +23,10 @@
     <div class="app-container">
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
-            <div class="brand-header" style="border-bottom:none; margin-bottom:12px; padding: 6px 8px 14px;">
-                <a href="{{ url_for('dashboard') }}" style="display:flex; align-items:center; text-decoration:none; width:100%;">
-                    <span class="profile-avatar" aria-hidden="true">Y</span>
-                    <span style="margin-left:10px;font-size:1.1rem;font-weight:800;color:var(--text-primary)">Yoppy Outreach</span>
-                </a>
-            </div>
+            <a class="brand-header" href="{{ url_for('dashboard') }}">
+                <img src="{{ url_for('static', filename='yoppy.svg') }}" width="40" height="40" alt="">
+                <span>Yoppy Outreach</span>
+            </a>
 
             <nav class="nav-menu">
                 <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
