@@ -4,7 +4,18 @@
 
 Tell Yoppy what you sell and who you want to reach. It reads each company's website and uses AI to write a pitch and two follow-ups tailored to that business. Review the drafts yourself or let **Autopilot** send them from your Gmail or SMTP account.
 
-[Quick start](#quick-start) · [Run your first campaign](#run-your-first-campaign) · [Enable automatic sending](#enable-automatic-sending) · [Configuration](#configuration)
+[Dashboard](#dashboard) · [Quick start](#quick-start) · [Run your first campaign](#run-your-first-campaign) · [Enable automatic sending](#enable-automatic-sending) · [Configuration](#configuration)
+
+## Dashboard
+
+Follow new prospects as Yoppy finds contact emails, scores each company and drafts messages for review. These screenshots show a fictional Austin dental campaign with simulated activity and results. Select any image to see it at full size.
+
+[![Yoppy dashboard showing qualified prospects, drafts awaiting review, live discovery events and reply rates](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png)
+
+| Review queue | Campaign analytics |
+| --- | --- |
+| [![Cedar Dental's website research, fit score and personalized email draft](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Outreach funnel from qualified companies to replies, with a 30-day chart of emails and forms](docs/screenshots/analytics.png)](docs/screenshots/analytics.png) |
+| Check the website details behind each pitch and edit the email before approving it. | Compare sends, opens, replies and bounces, then check daily activity over the past 30 days. |
 
 ## How it works
 
